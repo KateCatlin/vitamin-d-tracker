@@ -281,15 +281,15 @@ final class BaselineEstimatorTests: XCTestCase {
 
     // MARK: - Skin-Type Adjustment to Baseline
 
-    func testSkinTypeNilOrTypeIIIsNoOp() {
+    func testUnsetSkinTypeUsesMedianForSunPortion() {
         let nyc = HomeLocation(cityName: "New York", latitude: 40.7, longitude: -74.0)
         let date = makeDateForJune15()
 
         let none = BaselineEstimator.estimateBaseline(location: nyc, date: date, skinType: nil)
         let typeII = BaselineEstimator.estimateBaseline(location: nyc, date: date, skinType: .typeII)
 
-        XCTAssertEqual(none, typeII, accuracy: 1e-9,
-            "Type II is the reference (multiplier 1.0) so it must equal the nil case exactly")
+        let floor = ModelingAssumptions.dietaryBaselineFloorNgML
+        XCTAssertEqual(none, floor + (typeII - floor) * 0.65, accuracy: 1e-9)
     }
 
     func testDarkerSkinTypeGivesLowerBaseline() {

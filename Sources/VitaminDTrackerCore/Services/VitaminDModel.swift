@@ -129,7 +129,7 @@ public struct VitaminDModel {
     ///   - homeLocation: User's home location. When `nil`, no background term
     ///     is applied (legacy supplement-only behaviour).
     ///   - skinType: Fitzpatrick skin type. Adjusts the incidental-sun portion
-    ///     of the background baseline. When `nil`, fair-skin reference is used.
+    ///     of the background baseline. When `nil`, the median multiplier is used.
     /// - Returns: The estimated current level and a list of daily update events.
     public static func computeCurrentLevel(
         anchorLevel: Double,

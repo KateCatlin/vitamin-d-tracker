@@ -64,9 +64,9 @@ final class FitzpatrickSkinTypeTests: XCTestCase {
         XCTAssertEqual(threshold, ModelingAssumptions.defaultSunburnThresholdSED, accuracy: 0.001)
     }
 
-    func testVitaminDMultiplierForNilTypeUsesReference() {
+    func testVitaminDMultiplierForNilTypeUsesMedian() {
         let multiplier = ModelingAssumptions.vitaminDProductionMultiplier(for: nil)
-        XCTAssertEqual(multiplier, 1.0, accuracy: 0.001)
+        XCTAssertEqual(multiplier, 0.65, accuracy: 0.001)
     }
 
     // MARK: - Sun Exposure with Fitzpatrick Types
@@ -105,7 +105,7 @@ final class FitzpatrickSkinTypeTests: XCTestCase {
         XCTAssertGreaterThan(ratio, 0.05, "Type VI should still produce some vitamin D")
     }
 
-    func testNilSkinTypeMatchesTypeII() {
+    func testNilSkinTypeUsesMedianProduction() {
         let gainNil = SunExposureCalculator.estimateVitaminDGain(
             uvIndex: 7.0, skinExposureFraction: 0.5, cloudCoverFraction: 0.0,
             durationMinutes: 15.0, skinType: nil
@@ -115,7 +115,7 @@ final class FitzpatrickSkinTypeTests: XCTestCase {
             durationMinutes: 15.0, skinType: .typeII
         )
 
-        XCTAssertEqual(gainNil, gainTypeII, accuracy: 0.001)
+        XCTAssertEqual(gainNil, gainTypeII * 0.65, accuracy: 0.001)
     }
 
     // MARK: - UV Risk with Fitzpatrick Types
