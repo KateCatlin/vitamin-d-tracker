@@ -56,18 +56,20 @@ class SunSessionViewModel: ObservableObject {
     /// with the live reading. If it doesn't (offline, no entitlement,
     /// service hiccup), the clear-sky value just stays — no error UI.
     func refreshUVEstimate() {
+        guard !isSessionActive else { return }
+        previewTask?.cancel()
         let location = resolveSessionLocation()
 
         // Synchronous floor: the (now-correct) astronomical model.
         currentLocationUVIndex = BaselineEstimator.estimateUVIndex(location: location)
         uvIndexSource = .clearSkyModel
 
-        // Best-effort upgrade. Provider returns the same clear-sky
-        // number if WeatherKit fails, so the assignment is harmless
-        // either way; we just keep the source label honest.
-        Task { [weak self] in
+        uvReferenceDate = nil
+        previewLocation = location
+        previewTask = Task { [weak self] in
             let reading = await UVIndexProvider.shared.currentUVIndex(for: location)
-            guard let self else { return }
+            guard let self, !Task.isCancelled, !self.isSessionActive,
+                  self.resolveSessionLocation() == location else { return }
             self.currentLocationUVIndex = reading.value
             self.uvIndexSource = reading.source
             self.uvReferenceDate = reading.fetchedAt
@@ -87,6 +89,8 @@ class SunSessionViewModel: ObservableObject {
     // MARK: - Timer
 
     private var timer: Timer?
+    private var previewLocation: HomeLocation?
+    private var previewTask: Task<Void, Never>?
     private var uvRefreshTask: Task<Void, Never>?
     private var lastUVRefresh = Date.distantPast
     private var uvReferenceDate: Date?
@@ -240,18 +244,20 @@ class SunSessionViewModel: ObservableObject {
     func startSession() {
         let location = resolveSessionLocation()
 
-        // Reuse the already-resolved value from `refreshUVEstimate()`.
-        // The Start button isn't reachable without `.onAppear` having
-        // run, so this is the WeatherKit number when WeatherKit
-        // worked, and the clear-sky number when it didn't. Falling
-        // through to the estimator handles the edge where a session
-        // is started programmatically without the screen mounted.
-        estimatedUVIndex = uvIndexSource == .weatherKit || currentLocationUVIndex > 0
-            ? currentLocationUVIndex
-            : BaselineEstimator.estimateUVIndex(location: location)
-
+        // Start with a matching preview, then resolve through the provider
+        // again so an expired or unfinished preview can't freeze the initial UV.
+        previewTask?.cancel()
         let now = Date()
-        lastUVRefresh = now
+        if previewLocation == location, uvIndexSource == .weatherKit,
+           let fetchedAt = uvReferenceDate,
+           now.timeIntervalSince(fetchedAt) < UVIndexProvider.shared.cacheTTL {
+            estimatedUVIndex = currentLocationUVIndex
+        } else {
+            estimatedUVIndex = BaselineEstimator.estimateUVIndex(location: location)
+            uvIndexSource = .clearSkyModel
+            uvReferenceDate = nil
+        }
+        lastUVRefresh = .distantPast
         let session = SunExposureSession(
             location: location,
             startTime: now,
@@ -270,6 +276,7 @@ class SunSessionViewModel: ObservableObject {
         estimatedGain = 0.0
         hasShownOverexposureWarning = false
 
+        refreshActiveUVIfNeeded(at: now)
         AnalyticsService.shared.log(.sunSessionStarted)
         startTimer()
     }
@@ -314,6 +321,7 @@ class SunSessionViewModel: ObservableObject {
         // Hydrate VM state from the persisted session so both the
         // resume path and the stale-finalize path compute against the
         // user's actual parameters.
+        previewTask?.cancel()
         currentSession = orphan
         skinExposureFraction = orphan.skinExposureFraction
         cloudCoverFraction = orphan.cloudCoverFraction
@@ -476,6 +484,7 @@ class SunSessionViewModel: ObservableObject {
 
     deinit {
         timer?.invalidate()
+        previewTask?.cancel()
         uvRefreshTask?.cancel()
     }
 
