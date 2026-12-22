@@ -35,7 +35,7 @@ struct DisclaimerView: View {
                     ExplanationRow(
                         icon: "sun.max.fill",
                         title: "Sun Exposure",
-                        text: "Tracked sun sessions add to your estimate based on UV conditions, skin exposure, and duration."
+                        text: "Tracked sun sessions add to your estimate based on UV, the sun's angle, exposed skin, and duration. The vitamin D reaches your blood gradually over the following weeks."
                     )
                 }
                 .softCard()

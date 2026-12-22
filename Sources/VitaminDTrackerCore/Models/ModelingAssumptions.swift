@@ -136,11 +136,14 @@ public struct ModelingAssumptions: Codable, Sendable {
         • Supplement effect: ~\(Int(steadyStateRisePerThousandIU)) ng/mL rise per 1000 IU/day D3 at steady state (marginal, on top of baseline)
         • D2 effectiveness: 50% of D3
         • Background input: diet (~190 IU/day) + incidental sun, sized so the model holds the location/season/skin-type baseline with no supplement
-        • Sun production: versioned accumulated UV dose; provisional CIE-based calibration
-        • Sun response: shared D3 input conversion, released over subsequent days
-        • Sunburn warning: skin-type-specific SED thresholds (Fitzpatrick I–VI)
-        • Default sunburn threshold: \(defaultSunburnThresholdSED) SED (type II / fair skin)
-        • Vitamin D production: adjusted by Fitzpatrick skin type (melanin absorption)
+        • Sun production: calculated minute by minute from UV index, sun angle, exposed skin, and time
+        • Sun calibration: ~1,000 IU for 1/4 of a sunburn dose on 1/4 of the body (fair skin, high sun); whole-body production levels off at ~\(Int(SolarDoseModel.dailyWholeBodyCeilingIU).formatted()) IU per day
+        • Sun response: same blood-level effect per IU as D3 supplements, added gradually over the following weeks
+        • Logged sun sessions add to the baseline (routine incidental sun is already included in it)
+        • Skin type and production: darker skin makes modestly less vitamin D (type VI ≈ 23% less than type II; Young et al. 2020)
+        • Time to Burn: minutes until the sunburn dose for your skin type (\(String(format: "%.1f", FitzpatrickSkinType.typeI.sunburnThresholdSED))–\(String(format: "%.0f", FitzpatrickSkinType.typeVI.sunburnThresholdSED)) SED, type I–VI)
+        • Default sunburn threshold: \(defaultSunburnThresholdSED) SED (type II / fair skin) if skin type is not set
+        • Level labels (IOM 2011): under 12 ng/mL very low, 12–19 low, 20 or more adequate for most people
         • Default baseline (no lab data): \(Int(defaultBaselineNgML)) ng/mL, adjusted by latitude/season/skin type
 
         ⚠️ This model provides rough estimates only. It is NOT medical advice.
