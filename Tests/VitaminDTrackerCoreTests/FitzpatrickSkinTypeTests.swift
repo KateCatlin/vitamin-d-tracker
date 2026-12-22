@@ -89,7 +89,7 @@ final class FitzpatrickSkinTypeTests: XCTestCase {
         XCTAssertGreaterThan(gainTypeIII, gainTypeVI)
     }
 
-    func testTypeVIProducesSignificantlyLessThanTypeI() {
+    func testSolarCalibrationUsesModestMelaninInhibition() {
         let gainI = SunExposureCalculator.estimateVitaminDGain(
             uvIndex: 7.0, skinExposureFraction: 0.5, cloudCoverFraction: 0.0,
             durationMinutes: 15.0, skinType: .typeI
@@ -99,10 +99,9 @@ final class FitzpatrickSkinTypeTests: XCTestCase {
             durationMinutes: 15.0, skinType: .typeVI
         )
 
-        // Type VI should be roughly 1/6 of Type I
+        // Young et al. (2020) reference, not legacy sunburn-derived inhibition.
         let ratio = gainVI / gainI
-        XCTAssertLessThan(ratio, 0.3, "Type VI should produce much less than Type I")
-        XCTAssertGreaterThan(ratio, 0.05, "Type VI should still produce some vitamin D")
+        XCTAssertEqual(ratio, 1 / 1.3, accuracy: 0.001)
     }
 
     func testNilSkinTypeUsesMedianProduction() {
@@ -115,7 +114,7 @@ final class FitzpatrickSkinTypeTests: XCTestCase {
             durationMinutes: 15.0, skinType: .typeII
         )
 
-        XCTAssertEqual(gainNil, gainTypeII * 0.65, accuracy: 0.001)
+        XCTAssertEqual(gainNil, gainTypeII * (1 + 1 / 1.3) / 2, accuracy: 0.001)
     }
 
     // MARK: - UV Risk with Fitzpatrick Types

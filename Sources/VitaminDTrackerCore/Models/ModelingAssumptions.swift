@@ -36,28 +36,21 @@ public struct ModelingAssumptions: Codable, Sendable {
 
     // MARK: - Sun Exposure
 
-    /// Minimum UV index required for meaningful vitamin D synthesis.
-    /// At UVI below 3, UVB radiation is insufficient for the skin to
-    /// produce vitamin D. Widely supported by dermatological research.
-    /// Sources: Examine.com, GrassrootsHealth, CircadianSync
+    /// Existing session-entry policy, NOT a biological synthesis threshold.
+    /// Low-UV intervals within a session still accumulate dose.
     public static let minimumUVIndexForVitaminD: Double = 3.0
 
-    /// Base vitamin D production rate in IU per minute of full-body exposure
-    /// at UV index 1, with clear sky.
-    /// At UV index ~7 with ~25% skin exposed, fair-skinned individuals produce
-    /// roughly 1000 IU in 10-15 minutes. We derive our constant from this.
-    /// Source: Holick, 2007; Webb & Holick, 1988
-    public static let baseIUPerMinuteAtUVI1: Double = 5.7
+    /// Reference high-sun, small-dose slope for full-body exposure at UVI 1:
+    /// 0.015 SED/min × 2 SDD/SED × SolarDoseModel.wholeBodyIUPerSDD = 96 IU/min.
+    /// Not a universal biological rate. Time-resolved sessions use
+    /// SolarDoseModel instead of this convenience slope.
+    public static let baseIUPerMinuteAtUVI1: Double = 0.015 * 2 * SolarDoseModel.wholeBodyIUPerSDD
 
-    /// Convert IU produced from sun exposure to approximate ng/mL change.
-    /// A single dose response is roughly 1 ng/mL per 1000-1500 IU acute dose.
-    /// We use 1 ng/mL per 1200 IU as a middle estimate.
+    /// Legacy display conversion ONLY. V2 uses independently stored equivalent IU
+    /// and the same serum input per IU as supplements, released over subsequent days.
     public static let iuPerNgMLAcuteDose: Double = 1200.0
 
-    /// Maximum useful UV exposure duration factor.
-    /// After ~30 minutes of high UV exposure, vitamin D production plateaus
-    /// due to photodegradation of previtamin D3.
-    /// Source: Holick, 2004
+    /// Legacy compatibility constant. V2 saturation uses dose, not elapsed minutes.
     public static let maxEffectiveMinutesHighUV: Double = 30.0
 
     // MARK: - Baseline Estimation
@@ -143,10 +136,14 @@ public struct ModelingAssumptions: Codable, Sendable {
         • Supplement effect: ~\(Int(steadyStateRisePerThousandIU)) ng/mL rise per 1000 IU/day D3 at steady state (marginal, on top of baseline)
         • D2 effectiveness: 50% of D3
         • Background input: diet (~190 IU/day) + incidental sun, sized so the model holds the location/season/skin-type baseline with no supplement
-        • Sun production: ~\(String(format: "%.1f", baseIUPerMinuteAtUVI1)) IU/min at UVI 1 (full body, clear sky)
-        • Sunburn warning: skin-type-specific SED thresholds (Fitzpatrick I–VI)
-        • Default sunburn threshold: \(defaultSunburnThresholdSED) SED (type II / fair skin)
-        • Vitamin D production: adjusted by Fitzpatrick skin type (melanin absorption)
+        • Sun production: calculated minute by minute from UV index, sun angle, exposed skin, and time
+        • Sun calibration: ~1,000 IU for 1/4 of a sunburn dose on 1/4 of the body (fair skin, high sun); whole-body production levels off at ~\(Int(SolarDoseModel.dailyWholeBodyCeilingIU).formatted()) IU per day
+        • Sun response: same blood-level effect per IU as D3 supplements, added gradually over the following weeks
+        • Logged sun sessions add to the baseline (routine incidental sun is already included in it)
+        • Skin type and production: darker skin makes modestly less vitamin D (type VI ≈ 23% less than type II; Young et al. 2020)
+        • Time to Burn: minutes until the sunburn dose for your skin type (\(String(format: "%.1f", FitzpatrickSkinType.typeI.sunburnThresholdSED))–\(String(format: "%.0f", FitzpatrickSkinType.typeVI.sunburnThresholdSED)) SED, type I–VI)
+        • Default sunburn threshold: \(defaultSunburnThresholdSED) SED (type II / fair skin) if skin type is not set
+        • Level labels (IOM 2011): under 12 ng/mL very low, 12–19 low, 20 or more adequate for most people
         • Default baseline (no lab data): \(Int(defaultBaselineNgML)) ng/mL, adjusted by latitude/season/skin type
 
         ⚠️ This model provides rough estimates only. It is NOT medical advice.

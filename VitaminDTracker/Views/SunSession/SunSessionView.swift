@@ -45,7 +45,7 @@ struct SunSessionView: View {
                 }
                 Button("Continue", role: .cancel) { }
             } message: {
-                Text("You've reached the recommended maximum sun exposure time. Consider stopping to protect your skin.")
+                Text("You've reached the estimated time to sunburn for your skin type at this UV level. Consider stopping or covering up.")
             }
         }
     }
@@ -262,7 +262,7 @@ struct ActiveSessionContent: View {
                     color: viewModel.uvRiskLevel.shouldWarn ? .warningRed : .healthGreen
                 )
                 SessionInfoPill(
-                    title: "Safe Time",
+                    title: "Time to Burn",
                     value: viewModel.maxSafeTimeFormatted,
                     color: .skyBlue
                 )
@@ -274,7 +274,7 @@ struct ActiveSessionContent: View {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundColor(.warningRed)
-                    Text("Recommended exposure time exceeded!")
+                    Text("Estimated sunburn time reached!")
                         .font(.system(size: 14, weight: .semibold, design: .rounded))
                         .foregroundColor(.warningRed)
                 }
@@ -343,14 +343,16 @@ struct SessionCompleteContent: View {
 
             if let session = viewModel.currentSession {
                 VStack(spacing: 16) {
-                    SessionResultRow(label: "Duration", value: "\(Int(session.durationMinutes)) minutes")
+                    SessionResultRow(label: "Duration", value: durationText(session.durationMinutes))
                     SessionResultRow(
                         label: "Vitamin D Produced",
-                        value: String(format: "+%.0f IU", session.estimatedVitaminDGain * ModelingAssumptions.iuPerNgMLAcuteDose)
+                        value: String(format: "+%.0f IU", session.estimatedEquivalentIU)
                     )
+                    // Total change this session adds; for v2 sessions it reaches
+                    // the blood gradually over the following days.
                     SessionResultRow(
                         label: "Blood Level Change",
-                        value: String(format: "+%.2f ng/mL", session.estimatedVitaminDGain)
+                        value: UnitConversion.formattedLevelChange(session.estimatedSerumInput)
                     )
                     SessionResultRow(
                         label: "UV Index",
@@ -363,6 +365,14 @@ struct SessionCompleteContent: View {
                 }
                 .softCard()
                 .padding(.horizontal, 20)
+            }
+
+            if viewModel.currentSession?.calculation != nil {
+                Text("Your blood level rises gradually over the next few weeks, not all at once.")
+                    .font(.system(size: 13, design: .rounded))
+                    .foregroundColor(.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
             }
 
             Button("New Session") {
@@ -379,6 +389,16 @@ struct SessionCompleteContent: View {
 }
 
 // MARK: - Helper Views
+
+/// "Under 1 minute", "1 minute", "12 minutes".
+private func durationText(_ minutes: Double) -> String {
+    let whole = Int(minutes)
+    switch whole {
+    case ..<1: return "Under 1 minute"
+    case 1: return "1 minute"
+    default: return "\(whole) minutes"
+    }
+}
 
 struct SessionInfoPill: View {
     let title: String

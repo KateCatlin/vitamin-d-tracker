@@ -96,14 +96,14 @@ For the Southern Hemisphere, the peak shifts by ~183 days.
 
 ### 3.4 Fitzpatrick Skin-Type Adjustment to Baseline
 
-The same `vitaminDProductionMultiplier` used for tracked sun sessions (§6.3) is applied to the **sun-derived portion** of the baseline. NHANES 2001-04 reports a non-Hispanic Black population mean of ~16 ng/mL versus ~26 ng/mL for non-Hispanic Whites — almost entirely an incidental-sun effect. Diet (~190 IU/day → ~2 ng/mL) is unaffected by melanin, so:
+The legacy geographic `vitaminDProductionMultiplier` is applied to the **presumed sun-derived portion** of the baseline. This remains a heuristic; population differences cannot be attributed solely to melanin or incidental sun. V2 tracked solar exposure uses separate reference factors (§6.3). Diet is held independent in this approximation:
 
 ```
 sun_portion = max(unadjusted_baseline − 2, 0)
 baseline    = sun_portion × skin_type_multiplier + 2
 ```
 
-With Type II (multiplier 1.0) or no skin type, this is a no-op.
+With Type II (multiplier 1.0), this is a no-op. An unspecified skin type uses the existing geographic multiplier of 0.65; this is separate from the v2 solar midpoint.
 
 ### 3.5 Background Input (Diet + Incidental Sun)
 
@@ -116,7 +116,7 @@ baseline_today  = estimateBaseline(location, today, skin_type)   // §3.1–3.4,
 background_gain = baseline_today × daily_decay_rate
 ```
 
-With no supplement and no tracked sun the level converges to `baseline_today`; the supplement effect (+10 ng/mL per 1000 IU D3) stacks additively on top. Tracked sun sessions encode *deliberate* exposure and are additive to the baseline's *incidental* exposure — there is no double-count.
+With no supplement and no tracked sun the level converges to `baseline_today`; the supplement effect (+10 ng/mL per 1000 IU D3) stacks additively on top. V2 tracked sun uses the replacement-first overlap policy in §6.4; legacy recorded gains remain additive for compatibility.
 
 ---
 
@@ -195,93 +195,171 @@ When the user changes their supplement dose, the new dose applies from that day 
 
 ---
 
-## 6. Sun Exposure Model
+## 6. Sun Exposure Model (version 2)
 
-### 6.1 Vitamin D Production from Sunlight
+Version 2 separates physical UV dose, approximate oral-equivalent vitamin D production,
+and delayed serum input. It is a **provisional individual estimator**, not a validated
+clinical predictor. No screen, control, or onboarding question is added by this change.
 
-UV-B radiation (280-315 nm) converts 7-dehydrocholesterol in the skin to previtamin D3. Production depends on:
+### 6.1 Why the old calculation was replaced
 
-- UV index (intensity of UV-B radiation)
-- Fraction of skin exposed
-- Cloud cover (which attenuates UV)
-- Duration of exposure (with diminishing returns)
-- **Fitzpatrick skin type** (melanin absorbs UV-B, reducing production in darker skin)
+The old derivation said `1000 = rate * 7 * 0.25 * 10` but chose `rate = 5.7`.
+The arithmetic answer is 57.14 (38.10 for a 15-minute example). Additionally, the old
+saturation function initially multiplied elapsed time by 1.5, restarted on each session,
+and converted sun IU to serum input at 2.57 times the supplement model's rate.
+Correcting the decimal alone would not fix these independent inconsistencies.
 
-### 6.2 Base Production Rate
+### 6.2 Physical dose and spectral approximation
 
-**Chosen value: 5.7 IU per minute at UV index 1, with full-body exposure and clear sky.**
+For each interval, `SED = effective_UVI * 0.015 * minutes`. One SED is 100 J/m²
+of erythemally weighted UV. **SED is not SDD**: one SDD is 100 J/m² weighted for
+previtamin D production. UVI measures erythemal irradiance, not vitamin D directly.
 
-This is derived from the well-documented observation that fair-skinned individuals produce approximately 1000 IU of vitamin D in 10-15 minutes of midday summer sun (UV index ~7) with ~25% skin exposed.
+The model integrates samples in intervals of at most one minute, splitting at midnight
+in the recorded time zone. Astronomy is evaluated at each midpoint. Weather-adjusted
+readings are scaled with the clear-sky curve relative to their original fetch time;
+clear-sky inputs are recomputed from sun position. Both go to zero after sunset.
+A new weather lookup is requested every five minutes while active; the provider may
+return its existing 15-minute cache. Gaps during suspension are **extrapolated**, not
+claimed as measured historical weather. A late weather response affects future intervals.
+
+CIE 209:2014 Table 1 reports SDD/SED ratios of about 2.0 at solar zenith angle 21.6°
+and 1.2 at 68.5°, with associated ozone columns of 285 and 310 DU. Its discussion
+reports a ratio of about 0.5 near the horizon. V2 linearly interpolates these references
+in solar elevation and caps the upper ratio at 2. This is a **spectral approximation**;
+it does not resolve atmospheric ozone, altitude, aerosols or the complete UV spectrum.
+The 2021 in-vivo action-spectrum revision is an additional uncertainty, not a correction
+that can safely be represented by another universal multiplier.
+
+### 6.3 Production and saturation
+
+The following parameters are explicit and versioned:
+
+| Parameter | V2 value | Evidence or assumption |
+|---|---:|---|
+| Whole-body IU per SDD (horizontal UV-index dose) | 3,200 | Calibrated to the published rule of thumb that 1/4 MED on 1/4 of the body (type II, high sun) makes ~1,000 IU: 1,000 / (0.25 × 1.25 SDD). Equivalent to a linear ~16,000 IU per whole-body MED, inside the published 10,000–25,000 IU range. Calibrated against real exposures, so it already includes body geometry |
+| Characteristic saturation dose | 7.5 SDD | ≈1.5 MED for type II at high sun. Sets the daily whole-body ceiling (3,200 × 7.5 = 24,000 IU) at the top of the published whole-body range; 1 MED still yields ~11,700 IU after saturation |
+| Type II / VI pigmentation inhibition | 1.3-fold | Young et al. 2020 experimental reference; not universal |
+| Intermediate pigmentation factors | Linear interpolation | Assumption, not fitted clinical coefficients |
+| Unknown pigmentation factor | Midpoint of reference factors | Assumption; no change to the separate geographic baseline model |
+| Serum precursor release time constant | 7 days | Provisional delay, not a measured universal half-life |
+
+Production is computed incrementally as:
 
 ```
-1000 IU = rate × 7 (UVI) × 0.25 (skin) × 10 min
-rate ≈ 5.7 IU/min/UVI/full-body
+weighted_dose = SED * spectral_ratio * pigmentation_factor
+useful_increment = 7.5 * exp(-previous_daily_weighted_dose / 7.5)
+                   * (1 - exp(-weighted_dose / 7.5))
+equivalent_IU = useful_increment * exposed_fraction * 3200
 ```
 
-**Sources:**
-- Holick MF. Vitamin D: importance in the prevention of cancers, type 1 diabetes, heart disease, and osteoporosis. *Am J Clin Nutr.* 2004;79(3):362-371.
-- Webb AR, Holick MF. The role of sunlight in the cutaneous production of vitamin D3. *Annu Rev Nutr.* 1988;8:375-399.
+The initial saturation slope is one, never 1.5. The preceding daily dose is shared
+across v2 sessions, so stop/start does not reset the response. Skin/cloud changes are
+prospective samples and cannot rewrite earlier intervals. Saturation resets at the
+local midnight of the session location (its IANA time zone for curated cities, a
+longitude-based offset otherwise), not the phone's time zone; unknown exposure of different anatomical sites remains a
+limitation. Exposed area remains a linear approximation: studies show a non-proportional
+relationship, but do not supply a universally applicable individual correction.
 
-### 6.3 Fitzpatrick Skin Type Adjustment
+The high-sun, small-dose reference slope is `0.015 * 2 * 3200 = 96`
+IU/min/UVI/full-body. It is derived from an explicit published rule of thumb,
+**not a claim that everybody produces 1000 IU in ten minutes**. Lower sun produces
+less per unit of UV index through the spectral ratio (e.g. ~27% less at 37° elevation). The constant-UV convenience API uses this reference slope; actual app sessions
+use the time-resolved dose model instead.
 
-Melanin in the skin absorbs UV-B radiation, reducing previtamin D3 synthesis. Individuals with darker skin require longer UV exposure to produce the same amount of vitamin D as individuals with lighter skin.
+### 6.4 Logged sun is additive
 
-The Fitzpatrick scale classifies skin into six phototypes (I–VI). We apply a production multiplier relative to Type II (fair skin) as the reference:
+The geographic background represents routine incidental sunlight (errands, commuting).
+Logged sessions are treated as deliberate, **additional** exposure, so their full input
+enters the delayed compartment. An earlier v2 draft first subtracted the assumed incidental
+sun (`(baseline − 2) × decay_rate / serum_input_per_IU`, ~1,800 IU/day at a 20 ng/mL
+baseline). That rule meant a typical logged session never changed the blood level at all,
+so it was removed. Logging routine sun the background already covers can double count it.
 
-| Fitzpatrick Type | Description | Vitamin D Multiplier | Sunburn Threshold (SED) |
-|-----------------|-------------|---------------------|------------------------|
-| Type I | Very fair, always burns | 1.20 | 2.0 |
-| Type II | Fair, burns easily (reference) | 1.00 | 2.5 |
-| Type III | Medium, tans gradually | 0.75 | 4.0 |
-| Type IV | Olive, tans well | 0.55 | 5.0 |
-| Type V | Brown, rarely burns | 0.35 | 8.0 |
-| Type VI | Dark, never burns | 0.20 | 10.0 |
+### 6.5 Delayed serum input
 
-**Applied as:**
+V2 uses exactly the supplement model's total serum input per equivalent D3 IU:
+
 ```
-effective_production = base_production × skin_type_multiplier
-```
-
-**Sources:**
-- Fitzpatrick TB. The validity and practicality of sun-reactive skin types I through VI. *Arch Dermatol.* 1988;124(6):869-871.
-- Clemens TL, et al. Increased skin pigment reduces the capacity of skin to synthesise vitamin D3. *Lancet.* 1982;1(8263):74-76.
-
-### 6.4 Cloud Cover Effect
-
-Clouds reduce UV transmission approximately as:
-```
-effective_UV = UV_index × (1 - 0.75 × cloud_fraction)
-```
-
-- Clear sky: 100% transmission
-- Full overcast: 25% transmission
-
-**Source:** WHO. Global Solar UV Index: A Practical Guide. 2002.
-
-### 6.5 Diminishing Returns
-
-Prolonged UV exposure does not produce vitamin D indefinitely. After ~30 minutes at high UV, previtamin D3 is photodegraded to inactive isomers (lumisterol, tachysterol).
-
-**Model:** Saturating exponential
-```
-time_constant = 300 / max(effective_UV, 0.5)
-max_effective = time_constant × 1.5
-effective_duration = max_effective × (1 - e^(-duration / time_constant))
+serum_input_per_IU = (10 / 1000) * daily_decay_rate
+                  = approximately 0.00032468 ng/mL/IU
+release_fraction(day_age) = (1 - exp(-1/7)) * exp(-(day_age - 1)/7), day_age >= 1
+release_fraction(0) = 0
 ```
 
-At UV index 10: plateau around 30 minutes.
-At UV index 3: plateau around 100 minutes.
+Release fractions sum to one. Released input is subject to the existing 21-day serum
+elimination after entering that compartment. Pending release is reconstructed from all
+completed versioned dose records, so repeated catch-ups preserve it without a second
+mutable reservoir. Recording a lab resets the serum value but retains future release
+from earlier recorded exposures. Stopping a v2 session does **not** add the whole gain
+to the current level or advance its anchor past unprocessed daily updates.
 
-**Source:** Holick MF. Vitamin D: importance in the prevention of cancers... *Am J Clin Nutr.* 2004.
+V2 stores total future input in `calculation.serumInput`, before elimination. The
+immediate-credit field `estimatedVitaminDGain` stays zero for v2 (nothing is added at
+Stop). The receipt's **Blood Level Change** and the dashboard's last-session summary show
+`estimatedSerumInput` (the total input), and the receipt notes that it arrives gradually.
+Small values are shown with two decimals, or "<0.01", so they never display as "+0.0".
+The IU display reads independently recorded oral-equivalent IU instead of reverse-converting
+serum input with the old factor of 1200. Legacy receipt values remain unchanged.
 
-### 6.6 IU to ng/mL Conversion (Acute Dose)
+### 6.6 Persistence and compatibility
 
-For a single sun exposure session:
-```
-ng_mL_gain = total_IU_produced / 1200
-```
+Each v2 session stores its version, time zone, dated raw UV/skin/cloud/pigmentation samples,
+UV source and reference time, accumulated SED/SDD, estimated IU, total serum input and
+per-day dose records. Completed legacy sessions have no calculation field: their original
+recorded gains and historical credits are preserved. They are **not silently recalculated**
+with v2. Samples include skin type, so session records use the existing Keychain storage and verified legacy-data migration. Old unfinished sessions finish using their original formula. Future model
+versions must explicitly decide how to handle prior versions; raw records enable audits.
 
-This approximation assumes that ~1200 IU of acutely produced vitamin D results in approximately 1 ng/mL increase in serum 25(OH)D. This is a rough estimate; the actual dose-response depends on many factors.
+### 6.7 Numerical checks and research benchmarks
+
+The following runs use equatorial noon on 21 March 2026, type II, 25% skin exposed,
+and a weather-adjusted starting UV of 7, scaled with sun position. These are model checks,
+not recommended exposure durations or clinical validation.
+
+| Input | Estimated oral-equivalent IU | Total potential serum input | Day-one release |
+|---|---:|---:|---:|
+| UV 2, 10 minutes | 461 | 0.150 ng/mL | 0.020 ng/mL |
+| UV 7, 10 minutes | 1464 | 0.475 ng/mL | 0.063 ng/mL |
+| UV 7, 30 minutes | 3395 | 1.102 ng/mL | 0.147 ng/mL |
+| UV 7, 60 minutes | 4829 | 1.568 ng/mL | 0.209 ng/mL |
+| UV 7, 10 minutes, 50% skin | 2929 | 0.951 ng/mL | 0.127 ng/mL |
+| UV 7 weather-adjusted + full cloud slider | 1464 | 0.475 ng/mL | 0.063 ng/mL |
+
+The full input is released over subsequent days. Day-one release is not the net
+blood-level change: elimination and other inputs also operate. `SunCalcAuditTests`
+checks these magnitudes against published ranges.
+
+Regression checks cover CIE spectral anchors, the small-dose slope, shared saturation,
+prospective parameter changes, darkness, invalid inputs, cloud-source handling, release
+mass conservation, additive logged sun, catch-up consistency and legacy serialization.
+
+Research provides checks on **structure and plausibility**, not a fitted individual model:
+
+- CIE's approximate 0.21–0.34 SDD equivalence brackets the chosen reference calibration;
+  the implied calibration-only IU spread is about 0.78–1.26 times the point estimate.
+  This is **not** an individual prediction interval and excludes geometry/metabolism errors.
+- Human single-exposure studies show that D3 production and blood 25(OH)D response differ;
+  a zero immediate serum jump is more defensible than an instant fixed IU/1200 conversion.
+- Repeated equivalent daily input has the same eventual model equilibrium contribution
+  as oral D3; the precursor compartment changes timing, not total input per IU.
+- SUNEX estimates monthly population responses from accumulated SDD. Its net response
+  formula already includes losses and is not added as a daily session gain on top of our
+  decay model. SUNEX is not imported or claimed as individual validation of v2.
+- Absolute individual accuracy, spectral/ozone modeling, area nonlinearity and release
+  timing require further fitting and independent clinical validation. Do not tune constants
+  merely to raise an individual user's estimate.
+
+### 6.8 Sources
+
+- [CIE/WMO 209:2014, units, spectra and approximate equivalences](https://files.cie.co.at/cie209_2014.pdf), Table 1 and §2.4.2.
+- [Young et al. 2020, pigmentation trial](https://pubmed.ncbi.nlm.nih.gov/31883961/).
+- [Young et al. 2021, revised in-vivo action spectrum](https://pubmed.ncbi.nlm.nih.gov/34580202/).
+- [Bogh et al. 2011, exposed area and dose interaction](https://pubmed.ncbi.nlm.nih.gov/21039402/).
+- [Clinical single-bout sunlight study, 2020](https://www.mdpi.com/2072-6643/12/8/2237).
+- [Webb et al. 2021, dose-response systematic review](https://pubmed.ncbi.nlm.nih.gov/34519278/).
+- [Elliott et al. 2024, SUNEX model and limitations](https://doi.org/10.1016/j.jpap.2024.100234).
+- [NOAA, cloud-adjusted UV index methodology](https://www.cpc.ncep.noaa.gov/products/stratosphere/uv_index/uv_compute.shtml).
 
 ---
 
@@ -341,7 +419,7 @@ Each day at midnight (Pacific Time, approximated), the model:
 1. **Applies decay**: `level = level × (1 - 0.0325)`
 2. **Applies background**: `level += baseline_today × 0.0325` (diet + incidental sun, see §3.5)
 3. **Applies supplement**: `level += daily_supplement_rise`
-4. **Adds sun gains**: `level += sum of session gains for that day`
+4. **Adds released sun input**: legacy recorded credits plus v2 delayed input after incidental-overlap adjustment (§6).
 5. **Records the event** with all component values
 
 `baseline_today` is re-evaluated for the calendar date being processed, so a multi-day catch-up moves through the seasonal curve correctly.
@@ -443,7 +521,7 @@ The old model's morning shoulder was steep enough to cross the UV ≥ 3 vitamin-
 - Clear-sky UV fallback is blind to cloud, ozone anomalies, aerosols, and altitude (only relevant when WeatherKit is unavailable)
 - Background input is a population-level estimate of incidental sun (indoor workers, shift workers, and people who avoid the sun will be overestimated)
 - No accounting for medications that affect vitamin D metabolism
-- Fitzpatrick skin type multipliers are approximate population-level estimates
+- Geographic skin multipliers remain heuristic; v2 solar factors are separate provisional references (§6).
 - No accounting for sunscreen use
 - No accounting for altitude effects on UV
 

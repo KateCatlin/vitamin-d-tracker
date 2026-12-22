@@ -12,9 +12,9 @@ import Combine
 /// For this initial version, JSON-file persistence is simple and sufficient.
 ///
 /// SECURITY: Sensitive data (skin type via `userProfile`, blood test
-/// results) is stored in the **Keychain** with
+/// results and versioned sun samples) is stored in the **Keychain** with
 /// `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`. Everything else
-/// (sun-session timestamps, supplement plans, daily-event log) stays in
+/// (supplement plans and daily-event log) stays in
 /// `UserDefaults` — that data isn't health-identifying on its own.
 ///
 /// A one-time migration moves any pre-existing `UserDefaults` values
@@ -115,8 +115,13 @@ public final class PersistenceManager {
     // MARK: - Sun Sessions
 
     public var sunSessions: [SunExposureSession] {
-        get { load(key: Keys.sunSessions) ?? [] }
-        set { save(newValue, key: Keys.sunSessions) }
+        get {
+            // V2 snapshots contain the same skin-type information as the profile.
+            // Reuse the existing verified migration instead of persisting it in plaintext.
+            migrateSensitiveKeyIfNeeded(Keys.sunSessions)
+            return keychain.load(forKey: Keys.sunSessions) ?? []
+        }
+        set { keychain.save(newValue, forKey: Keys.sunSessions) }
     }
 
     public func addSunSession(_ session: SunExposureSession) {
@@ -189,6 +194,7 @@ public final class PersistenceManager {
         // Sensitive keys also live in Keychain — wipe both stores.
         keychain.delete(key: Keys.userProfile)
         keychain.delete(key: Keys.testResults)
+        keychain.delete(key: Keys.sunSessions)
     }
 
     // MARK: - Private Helpers

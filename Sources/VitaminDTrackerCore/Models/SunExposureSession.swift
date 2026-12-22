@@ -10,16 +10,19 @@ public struct SunExposureSession: Codable, Identifiable, Equatable, Sendable {
     /// End time (nil if session is still active).
     public var endTime: Date?
     /// Fraction of skin exposed (0.0 to 1.0).
-    /// e.g., 0.25 for face + hands, 0.5 for shorts and t-shirt, 0.8 for swimwear.
+    /// Approximate uncovered body surface; clothing alone does not specify UV geometry.
     public var skinExposureFraction: Double
     /// Cloud cover fraction (0.0 = clear sky, 1.0 = fully overcast).
     public var cloudCoverFraction: Double
     /// Estimated UV index during the session.
     public var estimatedUVIndex: Double
-    /// Estimated vitamin D contribution from this session in ng/mL.
+    /// Legacy recorded serum credit; zero immediate serum change for v2 sessions.
+    /// V2 potential future input is stored separately in calculation.serumInput.
     public var estimatedVitaminDGain: Double
     /// Whether the session was completed (vs abandoned/cancelled).
     public var isCompleted: Bool
+    /// Absent on legacy sessions, whose recorded gains must not be reinterpreted.
+    public var calculation: SunExposureCalculation?
 
     public init(
         id: UUID = UUID(),
@@ -30,7 +33,8 @@ public struct SunExposureSession: Codable, Identifiable, Equatable, Sendable {
         cloudCoverFraction: Double = 0.0,
         estimatedUVIndex: Double = 0.0,
         estimatedVitaminDGain: Double = 0.0,
-        isCompleted: Bool = false
+        isCompleted: Bool = false,
+        calculation: SunExposureCalculation? = nil
     ) {
         self.id = id
         self.location = location
@@ -41,6 +45,7 @@ public struct SunExposureSession: Codable, Identifiable, Equatable, Sendable {
         self.estimatedUVIndex = estimatedUVIndex
         self.estimatedVitaminDGain = estimatedVitaminDGain
         self.isCompleted = isCompleted
+        self.calculation = calculation
     }
 
     /// Duration of the session in seconds.
@@ -52,5 +57,16 @@ public struct SunExposureSession: Codable, Identifiable, Equatable, Sendable {
     /// Duration of the session in minutes.
     public var durationMinutes: Double {
         durationSeconds / 60.0
+    }
+
+    public var estimatedEquivalentIU: Double {
+        calculation?.equivalentIU ?? estimatedVitaminDGain * 1200.0
+    }
+
+    /// Total blood-level change this session contributes, in ng/mL. For v2
+    /// sessions it arrives gradually over the following days; legacy sessions
+    /// credited it immediately. Use this for display, not estimatedVitaminDGain.
+    public var estimatedSerumInput: Double {
+        calculation?.serumInput ?? estimatedVitaminDGain
     }
 }

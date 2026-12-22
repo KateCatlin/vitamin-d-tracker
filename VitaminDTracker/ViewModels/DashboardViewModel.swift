@@ -113,8 +113,11 @@ class DashboardViewModel: ObservableObject {
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         let duration = Int(session.durationMinutes)
-        let gain = String(format: "%.1f", session.estimatedVitaminDGain)
-        return "\(formatter.string(from: session.startTime)) — \(duration) min, +\(gain) ng/mL"
+        // Show IU plus the eventual blood-level change. estimatedVitaminDGain is
+        // always 0 for v2 sessions (their input arrives over later days).
+        let iu = String(format: "+%.0f IU", session.estimatedEquivalentIU)
+        let gain = UnitConversion.formattedLevelChange(session.estimatedSerumInput)
+        return "\(formatter.string(from: session.startTime)) — \(duration) min, \(iu), \(gain)"
     }
 
     /// Color hint for the level indicator.

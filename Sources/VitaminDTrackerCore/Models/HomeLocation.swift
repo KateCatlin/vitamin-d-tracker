@@ -19,6 +19,19 @@ public struct HomeLocation: Codable, Equatable, Sendable {
         country.isEmpty ? cityName : "\(cityName), \(country)"
     }
 
+    /// The location's own civil time zone, used to book sun exposure to the
+    /// local calendar day regardless of the phone's time zone. Known cities use
+    /// their IANA zone; anything else falls back to a whole-hour offset from
+    /// longitude (local mean solar time), which keeps midnight near solar midnight.
+    public var timeZone: TimeZone {
+        if let identifier = CityDatabase.timeZoneIdentifiers[cityName],
+           let zone = TimeZone(identifier: identifier) {
+            return zone
+        }
+        let hours = Int((longitude / 15).rounded())
+        return TimeZone(secondsFromGMT: min(max(hours, -12), 14) * 3600) ?? TimeZone(identifier: "UTC")!
+    }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         cityName = try container.decode(String.self, forKey: .cityName)
@@ -30,6 +43,44 @@ public struct HomeLocation: Codable, Equatable, Sendable {
 
 /// A curated list of major cities with their coordinates for quick selection.
 public struct CityDatabase {
+    /// IANA time zone for each city in `cities`, keyed by `cityName`.
+    public static let timeZoneIdentifiers: [String: String] = [
+        "New York": "America/New_York", "Los Angeles": "America/Los_Angeles",
+        "Chicago": "America/Chicago", "Houston": "America/Chicago",
+        "Phoenix": "America/Phoenix", "San Francisco": "America/Los_Angeles",
+        "Seattle": "America/Los_Angeles", "Miami": "America/New_York",
+        "Denver": "America/Denver", "Boston": "America/New_York",
+        "Atlanta": "America/New_York", "Dallas": "America/Chicago",
+        "Minneapolis": "America/Chicago", "Portland": "America/Los_Angeles",
+        "Austin": "America/Chicago", "San Diego": "America/Los_Angeles",
+        "Nashville": "America/Chicago", "Honolulu": "Pacific/Honolulu",
+        "Anchorage": "America/Anchorage", "Toronto": "America/Toronto",
+        "Vancouver": "America/Vancouver", "Montreal": "America/Toronto",
+        "Mexico City": "America/Mexico_City", "Cabo San Lucas": "America/Mazatlan",
+        "Cancún": "America/Cancun", "Puerto Vallarta": "America/Mexico_City",
+        "São Paulo": "America/Sao_Paulo", "Rio de Janeiro": "America/Sao_Paulo",
+        "Buenos Aires": "America/Argentina/Buenos_Aires", "Bogotá": "America/Bogota",
+        "Lima": "America/Lima", "San Juan": "America/Puerto_Rico",
+        "London": "Europe/London", "Paris": "Europe/Paris",
+        "Barcelona": "Europe/Madrid", "Madrid": "Europe/Madrid",
+        "Rome": "Europe/Rome", "Berlin": "Europe/Berlin",
+        "Amsterdam": "Europe/Amsterdam", "Lisbon": "Europe/Lisbon",
+        "Athens": "Europe/Athens", "Dublin": "Europe/Dublin",
+        "Stockholm": "Europe/Stockholm", "Copenhagen": "Europe/Copenhagen",
+        "Reykjavik": "Atlantic/Reykjavik", "Tokyo": "Asia/Tokyo",
+        "Seoul": "Asia/Seoul", "Bangkok": "Asia/Bangkok",
+        "Singapore": "Asia/Singapore", "Mumbai": "Asia/Kolkata",
+        "Delhi": "Asia/Kolkata", "Shanghai": "Asia/Shanghai",
+        "Beijing": "Asia/Shanghai", "Hong Kong": "Asia/Hong_Kong",
+        "Taipei": "Asia/Taipei", "Bali": "Asia/Makassar",
+        "Manila": "Asia/Manila", "Dubai": "Asia/Dubai",
+        "Tel Aviv": "Asia/Jerusalem", "Istanbul": "Europe/Istanbul",
+        "Sydney": "Australia/Sydney", "Melbourne": "Australia/Melbourne",
+        "Auckland": "Pacific/Auckland", "Cape Town": "Africa/Johannesburg",
+        "Nairobi": "Africa/Nairobi", "Cairo": "Africa/Cairo",
+        "Marrakech": "Africa/Casablanca",
+    ]
+
     public static let cities: [HomeLocation] = [
         // North America — United States
         HomeLocation(cityName: "New York", country: "US", latitude: 40.7128, longitude: -74.0060),

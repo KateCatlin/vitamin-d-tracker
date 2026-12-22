@@ -58,10 +58,23 @@ public struct VitaminDStateEstimate: Codable, Identifiable, Equatable, Sendable 
         self.note = note
     }
 
-    /// Interpretation of the vitamin D level based on common clinical ranges.
-    /// These are informational only — not medical advice.
+    /// The level as the dashboard shows it (whole ng/mL). Labels and colors
+    /// classify this value so "20 ng/mL" can never appear next to "Low".
+    public var displayedLevel: Double {
+        estimatedLevel.rounded()
+    }
+
+    /// Interpretation of the vitamin D level. Informational only — not medical advice.
+    ///
+    /// Cut-offs follow the Institute of Medicine (now National Academy of
+    /// Medicine) 2011 Dietary Reference Intakes report, which the NIH Office of
+    /// Dietary Supplements also uses: below 12 ng/mL is deficient, 12–19 is
+    /// inadequate for some people, and 20 or above is sufficient for nearly
+    /// everyone. Other bodies disagree: the Endocrine Society's 2011 guideline
+    /// called 20–29 "insufficient", but its 2024 guideline no longer endorses
+    /// a 30 ng/mL target.
     public var levelInterpretation: String {
-        switch estimatedLevel {
+        switch displayedLevel {
         case ..<12:
             return "Very Low"
         case 12..<20:
@@ -80,7 +93,7 @@ public struct VitaminDStateEstimate: Codable, Identifiable, Equatable, Sendable 
     /// Color hint for UI display based on level.
     /// Returns a string identifier for the UI layer to interpret.
     public var levelColorHint: String {
-        switch estimatedLevel {
+        switch displayedLevel {
         case ..<12:
             return "red"
         case 12..<20:
