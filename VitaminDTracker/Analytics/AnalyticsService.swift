@@ -20,7 +20,7 @@ public final class AnalyticsService {
 
     // MARK: - Event Types
 
-    public enum Event: String {
+    public enum Event: String, CaseIterable {
         case appOpen = "app_open"
         case onboardingCompleted = "onboarding_completed"
         case sunSessionStarted = "sun_session_started"
@@ -50,6 +50,13 @@ public final class AnalyticsService {
         #if DEBUG
         print("[Analytics] \(event.rawValue)")
         #endif
+    }
+
+    func resetAll() {
+        for event in Event.allCases {
+            defaults.removeObject(forKey: "analytics_\(event.rawValue)_count")
+            defaults.removeObject(forKey: "analytics_\(event.rawValue)_last")
+        }
     }
 
     /// Get count for an event type (local only).

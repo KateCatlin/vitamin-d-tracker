@@ -88,6 +88,8 @@ struct LowUVContent: View {
                         .foregroundColor(.skyBlue)
                 }
 
+                UVSourceLabel(source: viewModel.uvIndexSource)
+
                 Divider()
 
                 HStack {
@@ -148,6 +150,13 @@ struct StartSessionContent: View {
                 .bodyText()
                 .multilineTextAlignment(.center)
 
+            VStack(spacing: 6) {
+                Text("Current UV Index: \(viewModel.currentUVIndexFormatted)")
+                    .font(.headline)
+                    .foregroundStyle(Color.textPrimary)
+                UVSourceLabel(source: viewModel.uvIndexSource)
+            }
+
             // Parameters
             VStack(spacing: 16) {
                 // Skin exposure
@@ -167,23 +176,24 @@ struct StartSessionContent: View {
                         .foregroundColor(.textSecondary)
                 }
 
-                Divider()
+                if viewModel.uvIndexSource == .clearSkyModel {
+                    Divider()
 
-                // Cloud cover
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Cloud Cover")
-                            .sectionHeading()
-                        Spacer()
-                        Text(viewModel.cloudCoverLabel)
-                            .font(.system(size: 13, design: .rounded))
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Cloud Cover")
+                                .sectionHeading()
+                            Spacer()
+                            Text(viewModel.cloudCoverLabel)
+                                .font(.system(size: 13, design: .rounded))
+                                .foregroundColor(.textSecondary)
+                        }
+                        Slider(value: $viewModel.cloudCoverFraction, in: 0.0...1.0, step: 0.1)
+                            .tint(.skyBlue)
+                        Text("\(Int(viewModel.cloudCoverFraction * 100))% cloud cover")
+                            .font(.system(size: 12, design: .rounded))
                             .foregroundColor(.textSecondary)
                     }
-                    Slider(value: $viewModel.cloudCoverFraction, in: 0.0...1.0, step: 0.1)
-                        .tint(.skyBlue)
-                    Text("\(Int(viewModel.cloudCoverFraction * 100))% cloud cover")
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundColor(.textSecondary)
                 }
 
                 // Skin type info
@@ -269,6 +279,8 @@ struct ActiveSessionContent: View {
             }
             .padding(.horizontal, 20)
 
+            UVSourceLabel(source: viewModel.uvIndexSource)
+
             // Overexposure warning
             if viewModel.isOverexposed {
                 HStack(spacing: 8) {
@@ -296,15 +308,17 @@ struct ActiveSessionContent: View {
                             viewModel.persistInProgressParameters()
                         }
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Cloud Cover: \(Int(viewModel.cloudCoverFraction * 100))%")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundColor(.textSecondary)
-                    Slider(value: $viewModel.cloudCoverFraction, in: 0.0...1.0, step: 0.1)
-                        .tint(.skyBlue)
-                        .onChange(of: viewModel.cloudCoverFraction) { _, _ in
-                            viewModel.persistInProgressParameters()
-                        }
+                if viewModel.uvIndexSource == .clearSkyModel {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Cloud Cover: \(Int(viewModel.cloudCoverFraction * 100))%")
+                            .font(.system(size: 13, weight: .medium, design: .rounded))
+                            .foregroundColor(.textSecondary)
+                        Slider(value: $viewModel.cloudCoverFraction, in: 0.0...1.0, step: 0.1)
+                            .tint(.skyBlue)
+                            .onChange(of: viewModel.cloudCoverFraction) { _, _ in
+                                viewModel.persistInProgressParameters()
+                            }
+                    }
                 }
             }
             .softCard()
@@ -355,9 +369,17 @@ struct SessionCompleteContent: View {
                         value: UnitConversion.formattedLevelChange(session.estimatedSerumInput)
                     )
                     SessionResultRow(
-                        label: "UV Index",
+                        label: "Starting UV Index",
                         value: String(format: "%.1f", session.estimatedUVIndex)
                     )
+                    // The summary stores the starting UV even if later samples changed source.
+                    if let first = session.calculation?.samples.first {
+                        UVSourceLabel(source: first.source == .weatherAdjusted ? .weatherKit : .clearSkyModel)
+                    } else {
+                        Text("UV source unavailable")
+                            .font(.caption)
+                            .foregroundStyle(Color.textSecondary)
+                    }
                     SessionResultRow(
                         label: "Skin Exposed",
                         value: "\(Int(session.skinExposureFraction * 100))%"
@@ -380,6 +402,7 @@ struct SessionCompleteContent: View {
                 viewModel.isSessionActive = false
                 viewModel.elapsedSeconds = 0
                 viewModel.estimatedGain = 0
+                viewModel.refreshUVEstimate()
             }
             .buttonStyle(SunButtonStyle())
 
@@ -440,4 +463,37 @@ struct SessionResultRow: View {
 
 #Preview {
     SunSessionView()
+}
+
+// MARK: - UV attribution
+
+private struct UVSourceLabel: View {
+    let source: UVIndexSource
+
+    var body: some View {
+        VStack(spacing: 4) {
+            switch source {
+            case .weatherKit:
+                // Bundle WeatherKit’s light-background mark for cached and saved readings.
+                Image("AppleWeather")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 16)
+                    .accessibilityLabel("Apple Weather")
+                Text("Weather-adjusted UV")
+                if let url = URL(string: "https://weatherkit.apple.com/legal-attribution.html") {
+                    Link(destination: url) {
+                        Text("Weather data sources")
+                            .underline()
+                    }
+                    .foregroundStyle(Color(red: 0.04, green: 0.31, blue: 0.57))
+                }
+            case .clearSkyModel:
+                Text("Estimated UV — offline clear-sky calculation")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(Color.textSecondary)
+        .multilineTextAlignment(.center)
+    }
 }

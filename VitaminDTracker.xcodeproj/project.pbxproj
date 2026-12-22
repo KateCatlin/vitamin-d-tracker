@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A5ED11190C2F421D83A12001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A5ED11190C2F421D83A12002 /* Assets.xcassets */; };
+		BC7711190C2F421D83A12001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC7711190C2F421D83A12002 /* PrivacyInfo.xcprivacy */; };
 		07FF17ADFE79B443903938F7 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5F934A6072BF718352D68C /* SettingsViewModel.swift */; };
 		131D15DA070488F043DD6695 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 476B5E2585B85B4E8953C249 /* WelcomeView.swift */; };
 		1349B12525CE4EAD5C9261CE /* PersistenceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEB89069022902CA79C4EB4A /* PersistenceManager.swift */; };
@@ -31,6 +33,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A5ED11190C2F421D83A12002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BC7711190C2F421D83A12002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		01EE6D3074D944073B5612D8 /* OnboardingContainerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingContainerView.swift; sourceTree = "<group>"; };
 		0EA136B160B94FB1DDCEEB4E /* KeychainStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStorage.swift; sourceTree = "<group>"; };
 		22F19B1C37FD55985A5904E2 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
@@ -148,6 +152,8 @@
 			children = (
 				50250DC20EC4222D8086D628 /* Analytics */,
 				7BEFC2AA0F54A04A3228FB97 /* App */,
+				A5ED11190C2F421D83A12002 /* Assets.xcassets */,
+				BC7711190C2F421D83A12002 /* PrivacyInfo.xcprivacy */,
 				FBB0AB0876E001363B2CC313 /* Services */,
 				6238E617EBCF95F7DCBC0DF3 /* Storage */,
 				7642A4D8B5E23A3EBDA018E2 /* ViewModels */,
@@ -216,6 +222,7 @@
 			buildPhases = (
 				F9621950E7B3B76BAB7CE6B7 /* Sources */,
 				B9265CEA8274E14AB4768A50 /* Frameworks */,
+				A5ED11190C2F421D83A12003 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -260,6 +267,18 @@
 				C51DCF3730773A87FAF98168 /* VitaminDTracker */,
 			);
 		};
+/* Begin PBXResourcesBuildPhase section */
+		A5ED11190C2F421D83A12003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A5ED11190C2F421D83A12001 /* Assets.xcassets in Resources */,
+				BC7711190C2F421D83A12001 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* End PBXProject section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -305,7 +324,6 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -315,7 +333,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.katecatlin.VitaminDTracker;
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -450,7 +468,6 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -460,7 +477,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.katecatlin.VitaminDTracker;
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};

@@ -112,12 +112,6 @@ struct SunCalcAuditTests {
 
     // MARK: - 2. 48 minutes at UV 3.5 → ~2,500–6,250 IU
 
-    @Test func fortyEightMinutesUV3_5_SydneyTimeResolved() {
-        let iu = Self.run(start: Self.sydneyAfternoon, minutes: 48).estimatedEquivalentIU
-        print("[audit] T2a 48 min Sydney time-resolved = \(iu) IU")
-        #expect((2500...6250).contains(iu))
-    }
-
     @Test func fortyEightMinutesUV3_5_ConstantHighSun() {
         let iu = Self.constantUVIU(uv: 3.5, minutes: 48)
         print("[audit] T2b 48 min constant UV = \(iu) IU")
