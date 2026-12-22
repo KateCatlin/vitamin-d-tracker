@@ -14,88 +14,79 @@ A native iPhone app that helps you estimate your current vitamin D level over ti
 - **Dashboard** — Current estimated vitamin D level with source badge (Lab / Estimated), confidence indicator, baseline level, and supplement summary
 - **Sun session tracking** — Live timer with estimated vitamin D production adjusted for skin type, UV risk indicator, and skin-type-aware overexposure alerts
 - **Settings** — Update Fitzpatrick skin type, enter new lab results, change supplement dose/type, and view model assumptions
-- **Daily background updates** — Automatic decay and supplementation modeling with catch-up logic if background tasks are missed
+- **Daily catch-up** — Recalculate missed days when the dashboard loads or refreshes
 - **Beautiful design** — Light, bright, minimal UI with soft cards, rounded corners, and a sunlight-inspired yellow & sky-blue palette
 
 ## How the Estimate Is Calculated
 
-Every midnight (or on the next app open if the phone slept through it), the model runs one update per missed day:
+The dashboard estimates serum **25-hydroxyvitamin D (25(OH)D)** in ng/mL. A lab result is a measurement. Values projected forward from it, the baseline, and the session totals are estimates. **The model has not been clinically validated for individual predictions.** The studies below explain the biology and provide comparisons. The linked Swift files define the app’s coefficients and calculations.
 
-```
-new_level = current_level − decay + background + supplement + tracked_sun
-```
+### 1. Start from a lab result or a baseline
 
-Each term has a single line of arithmetic and a paper behind it.
+Entering a lab result sets the estimate on the test date. The app divides nmol/L by 2.496 to get ng/mL, then replays each calendar day **after** the test through today. A test dated today receives no extra daily update. Without a test, onboarding starts at today’s baseline. Confidence labels are app rules, not statistical intervals.
 
-### 1. Decay — `current_level × 0.0325`
+See [lab units](Sources/VitaminDTrackerCore/Models/VitaminDTestResult.swift), [onboarding](VitaminDTracker/ViewModels/OnboardingViewModel.swift), [lab entry](VitaminDTracker/ViewModels/SettingsViewModel.swift) and [daily updates](Sources/VitaminDTrackerCore/Services/DailyUpdateService.swift). The [NIH vitamin D fact sheet](https://ods.od.nih.gov/factsheets/VitaminD-HealthProfessional/) explains the blood marker and assay variability.
 
-Circulating 25(OH)D follows first-order elimination with a **21-day half-life**, giving a daily decay rate of `1 − 2^(−1/21) ≈ 3.25%`. The literature reports 15–25 days; 21 is a central value.
+### 2. Advance one calendar day
 
-> [Jones et al. 2014, *J Clin Endocrinol Metab*](https://pubmed.ncbi.nlm.nih.gov/24885631/) — measured 25(OH)D₃ half-life directly with stable-isotope tracers.
-
-### 2. Background — `baseline_today × 0.0325`
-
-Diet and incidental everyday sun (walking to the car, errands) keep an unsupplemented person near a baseline that depends on **city, season, and skin type** — not zero. NHANES puts the unsupplemented US mean at ~24 ng/mL even though dietary intake (~190 IU/day) alone would only sustain ~2 ng/mL; the gap is incidental sun no one ever logs.
-
-This term is sized so that with no supplement and no tracked sun, the model holds steady at whatever `BaselineEstimator` predicts for that location and date — re-evaluated every day, so it drifts down through your city's winter and back up through summer.
-
-> [NIH Office of Dietary Supplements, Vitamin D Fact Sheet](https://ods.od.nih.gov/factsheets/VitaminD-HealthProfessional/) — *"serum 25(OH)D levels are usually higher than would be predicted on the basis of vitamin D dietary intakes alone"*  
-> [Looker et al. 2008, *Am J Clin Nutr*](https://pubmed.ncbi.nlm.nih.gov/19064511/) — NHANES population means (~24 ng/mL overall, ~10 ng/mL Black/White gap)  
-> [Klingberg et al. 2015, *Endocrine*](https://pubmed.ncbi.nlm.nih.gov/25681052/) — seasonal swing amplitude  
-> [Webb, Kline & Holick 1988, *J Clin Endocrinol Metab*](https://pubmed.ncbi.nlm.nih.gov/2839537/) — latitude cutoff for winter cutaneous synthesis  
-> [Clemens et al. 1982, *Lancet*](https://pubmed.ncbi.nlm.nih.gov/6119494/) — melanin attenuation of vitamin D synthesis
-
-### 3. Supplement — `(dose_IU / 1000) × 10 × 0.0325`
-
-About **+10 ng/mL per 1,000 IU/day of D3** at steady state, applied as a daily increment. **D2** is modelled at **50% effectiveness**.
-
-This is a *marginal* effect — the rise *above* baseline — which is why the background term above is needed. Without it, the model drifts toward `dose / 100` ng/mL as if you lived in a dark box.
-
-> [Heaney et al. 2003, *Am J Clin Nutr*](https://pubmed.ncbi.nlm.nih.gov/12499343/) — established the ~10 ng/mL per 1,000 IU dose-response  
-> [Tripkovic et al. 2012, *Am J Clin Nutr*](https://pubmed.ncbi.nlm.nih.gov/22552031/) — meta-analysis: D3 raises 25(OH)D more effectively than D2
-
-### 4. Tracked sun sessions — accumulated UV dose and delayed input
-
-New sessions store versioned UV/skin/cloud samples and integrate exposure over time.
-Weather-adjusted UV receives no second cloud correction. Solar angle informs a provisional
-CIE-based spectral conversion; normalized daily saturation is shared across sessions.
-The model uses the supplement input conversion and releases it over subsequent days,
-with no full instant blood-level jump at Stop. Logged sessions are additional to the
-incidental sun already assumed by the background. Exposure is booked to the session
-location's calendar day, not the phone's time zone. Completed legacy estimates are preserved.
-
-The high-sun reference slope is **96 IU/min/UVI/full-body**, before saturation,
-calibrated to the published rule of thumb (1/4 MED on 1/4 of the body ≈ 1,000 IU; whole-body
-1 MED ≈ 10,000–25,000 IU). Daily production saturates toward ~24,000 IU whole-body.
-It is not a universal production rate. UV 3 remains the existing session-entry policy,
-not a biological threshold. The session screen shows **Time to Burn** (minutes until the
-skin type's sunburn dose), not a "safe" time.
-
-See [MODELING.md §6](MODELING.md#6-sun-exposure-model-version-2) for equations, references,
-compatibility, sample outputs, and limitations. **The new estimator is provisional and
-has not been clinically validated for individual blood-level prediction.**
-
-#### Where the UV index comes from
-
-**WeatherKit when available, astronomy when not.** The app asks Apple's WeatherKit for the live `currentWeather.uvIndex` (cached 15 min per ~1 km cell to stay well under the 500k/month free tier). If that fails — offline, no entitlement, service hiccup — it falls through to a self-contained clear-sky model that needs nothing but the clock and your coordinates:
-
-```
-sin(elevation) = sin(lat)·sin(δ) + cos(lat)·cos(δ)·cos(hourAngle)
-UVI            = 12 · sin(elevation)^2.5     (0 if sun below horizon)
+```text
+r = 1 − 2^(−1/21) ≈ 0.03247
+effective_IU = daily_plan_IU × (1 for D3, 0.5 for D2)
+today = max(0, yesterday × (1 − r)
+               + baseline_today × r
+               + (effective_IU / 1000) × 10 × r
+               + sun_input_today)
 ```
 
-where `δ` is the solar declination for the day of year and `hourAngle = 15°·(UTC_hour − 12) + longitude`. Reading the clock in UTC and folding longitude into the hour angle makes the result independent of the device's timezone — `Date()` is just an instant.
+All contributions to the level are in ng/mL. The app selects the latest plan effective on or before each simulated day. With no active plan the supplement term is zero. With no home location the background term is zero.
 
-The `^2.5` exponent is the empirical bit: it approximates how much extra ozone column UV-B has to punch through at low sun angles. Earlier versions of this app applied that exponent only to the *noon* elevation and then scaled by a gentle `cos(t)` for time of day; that curve is far too generous in the morning (it put Cabo San Lucas at UV ~5 at 7:30 AM when the real number was ~1). Applying the power law to the *instantaneous* elevation fixes the shape — see `testTropicalEarlyMorningUVIsLow` for the regression.
+**Example.** At 25 ng/mL with a 25 ng/mL baseline, decay and background cancel. A plan of 1,000 IU/day of D3 adds about 0.325 ng/mL on the first simulated day with no logged sun. Holding those inputs constant, the estimate approaches 35 ng/mL. This illustrates the arithmetic, not a dose recommendation.
 
-> [Madronich 1993, *Environmental UV Photobiology*](https://link.springer.com/chapter/10.1007/978-1-4899-2406-3_1) — air-mass dependence of erythemal irradiance; basis for the `sin^p` power-law approximation  
-> [NOAA Solar Calculator](https://gml.noaa.gov/grad/solcalc/) — reference for the solar position equations
+| Model choice | What the evidence supports |
+|---|---|
+| One 21-day half-life | [Jones et al. (2014)](https://pubmed.ncbi.nlm.nih.gov/24885631/) measured different half-lives for the two metabolites. The app simplifies both to one decay rate. |
+| Linear rise of 10 ng/mL per 1,000 IU/day of D3 at equilibrium | [Heaney et al. (2003)](https://pubmed.ncbi.nlm.nih.gov/12499343/) reported about 0.70 nmol/L per additional µg/day, equivalent to roughly **7 ng/mL** per 1,000 IU/day in that study. The app assumes a larger response. |
+| D2 receives half the D3 credit | [Tripkovic et al. (2012)](https://pubmed.ncbi.nlm.nih.gov/22552031/) found an overall D3 advantage that varied by dosing schedule. The review does not establish a universal 50% daily factor. |
 
-### 5. Lab results override everything
+Implementation lives in [VitaminDModel](Sources/VitaminDTrackerCore/Services/VitaminDModel.swift), [ModelingAssumptions](Sources/VitaminDTrackerCore/Models/ModelingAssumptions.swift) and [SupplementPlan](Sources/VitaminDTrackerCore/Models/SupplementPlan.swift).
 
-A blood test becomes a trusted anchor: the model resets to that value on the test date and replays steps 1–4 forward to today.
+### 3. Recalculate the background for each day
 
-For full equations, simplifying assumptions, confidence limitations, and the complete reference list, see [**MODELING.md**](MODELING.md).
+The baseline represents diet and incidental sun. For latitude in degrees and day of year starting at 1, the app computes:
+
+```text
+latitude_term = clamp(−0.333 × (abs(latitude) − 30), −12, 8)
+peak_day = 172 north of or on the equator, 354.5 south
+season = 8 × min(abs(latitude) / 50, 1) × cos(2π × (day − peak_day) / 365.25)
+raw = 25 + latitude_term + season
+baseline = clamp(2 + max(raw − 2, 0) × skin_factor, 5, 60)
+```
+
+The app reserves 2 ng/mL for diet before scaling the remainder. Fitzpatrick types I–VI use 1.20, 1.00, 0.75, 0.55, 0.35 and 0.20 respectively, with 0.65 for unknown type. These are app assumptions. Logged sessions add to this background, so recording routine exposure can double-count it.
+
+[Webb, Kline & Holick (1988)](https://pubmed.ncbi.nlm.nih.gov/2839537/) studied latitude and winter sunlight. [NIH](https://ods.od.nih.gov/factsheets/VitaminD-HealthProfessional/) discusses diet, season and pigmentation. The numerical curve and multipliers come from [BaselineEstimator](Sources/VitaminDTrackerCore/Services/BaselineEstimator.swift) and [FitzpatrickSkinType](Sources/VitaminDTrackerCore/Models/FitzpatrickSkinType.swift).
+
+### 4. Estimate UV during a sun session
+
+The session screen starts with a clear-sky estimate and requests the current UV index from [Apple WeatherKit](https://developer.apple.com/weatherkit/) for the selected location. Starting a session checks again. During tracking, the app checks at most once every five minutes. Successful readings are cached for 15 minutes by coordinates rounded to 0.01°. A check can reuse a cached reading. Failed requests fall back to the clear-sky model.
+
+The app splits recorded intervals at sample changes and local midnight, with steps of at most 60 seconds. At each midpoint it estimates solar elevation from latitude, longitude, UTC and day of year. The [NOAA solar calculator](https://gml.noaa.gov/grad/solcalc/) provides background on solar geometry. The app’s simplified clear-sky curve is `12 × max(0, sin(elevation))^2.5`.
+
+- **Apple Weather.** When the clear-sky UV at the reading time is positive, multiply the reading by `min(2, clear_now / clear_at_reading)`. Otherwise keep the reading in daylight and use zero at night. The cloud slider has no effect on these samples.
+- **Estimated UV.** Multiply the midpoint clear-sky value by `1 − 0.75 × cloud_fraction`, with the fraction between 0 and 1. This is an approximation. Neither path reconstructs unobserved weather between readings.
+
+See [UVIndexProvider](VitaminDTracker/Services/UVIndexProvider.swift), [SunSessionViewModel](VitaminDTracker/ViewModels/SunSessionViewModel.swift) and [Apple Weather data sources](https://weatherkit.apple.com/legal-attribution.html).
+
+### 5. Convert exposure to an estimate, then release it over time
+
+[The version 2 model](Sources/VitaminDTrackerCore/Services/SolarDoseModel.swift) keeps skin-reddening dose (SED), vitamin D–weighted dose (SDD), oral-equivalent IU and serum input separate.
+
+1. **UV dose.** Each step adds `0.015 × effective_UVI × minutes` standard erythema doses. For vitamin D, multiply this by a spectral ratio and a separate pigmentation factor when skin is exposed. The ratio is zero below or at the horizon. In daylight it interpolates from 0.5 near the horizon to 1.2 at 21.5° and 2 at 68.4°, then stays at 2. This approximates examples in [CIE 209:2014, Table 1 and §2.4.2](https://files.cie.co.at/cie209_2014.pdf). [Young et al. (2021)](https://pubmed.ncbi.nlm.nih.gov/34580202/) discuss uncertainty in the action spectrum.
+2. **Pigmentation.** Session factors are 1 for types I and II, then decrease linearly to 1/1.3 for VI. Unknown type uses the midpoint of the two extremes. [Young et al. (2020)](https://pubmed.ncbi.nlm.nih.gov/31883961/) compared types II and VI. The interpolation and unknown-type default are app choices. These factors differ from the baseline multipliers.
+3. **Daily saturation.** Let `D` be prior weighted dose that day and `d` the new step’s weighted dose, zero if no skin is exposed. Each step adds `3200 × exposed_fraction × 7.5 × exp(−D/7.5) × (1 − exp(−d/7.5))` equivalent IU. Sessions share the dose accumulator for the same recorded day. The [session location](Sources/VitaminDTrackerCore/Models/HomeLocation.swift) supplies the time zone, with a longitude-based fallback. The whole-body asymptote is 24,000 equivalent IU. The scale and saturation curve are provisional. [Bøgh et al. (2011)](https://pubmed.ncbi.nlm.nih.gov/21039402/) studied exposed area and dose, and [Webb et al. (2021)](https://pubmed.ncbi.nlm.nih.gov/34519278/) reviewed UV dose response.
+4. **Delayed input.** Each completed exposure day contributes `equivalent_IU × 10 × r / 1000` ng/mL in total before subsequent decay. On day `n ≥ 1` after exposure, the fraction released is `(1 − exp(−1/7)) × exp(−(n−1)/7)`. The app sums releases from all completed sessions. The seven-day time constant and oral equivalence are modeling assumptions. Stopping a new session adds no immediate dose to the blood estimate. Older sessions without versioned samples retain their saved gain on their start day during replay.
+
+**UV warnings.** UV 3 is the app’s entry rule. “Time to Burn” divides the skin-type threshold by the current dose rate. It gives a full-threshold duration at constant UV, not a countdown or a guarantee of safety. The alert separately compares accumulated session SED with the threshold. [UVRiskCalculator](Sources/VitaminDTrackerCore/Services/UVRiskCalculator.swift) and [FitzpatrickSkinType](Sources/VitaminDTrackerCore/Models/FitzpatrickSkinType.swift) define these rules. See [MODELING.md §6](MODELING.md#6-sun-exposure-model-version-2) for additional examples and research context.
 
 ## Project Structure
 
@@ -106,7 +97,7 @@ vitamin-d-tracker/
 │   ├── Views/                      # Onboarding, Dashboard, Sun Session, Settings
 │   ├── ViewModels/                 # MVVM ObservableObject view models
 │   └── ...
-├── Tests/                          # 101+ unit tests
+├── Tests/                          # Core model tests
 ├── MODELING.md                     # Scientific model documentation
 └── README.md
 ```
@@ -117,7 +108,7 @@ vitamin-d-tracker/
 - **MVVM** — `ObservableObject` view models with clear separation of concerns
 - **SPM library** — Business logic lives in `VitaminDTrackerCore`, testable on Linux without Xcode
 - **Local persistence** — `Codable` JSON in Keychain for profiles, labs and versioned sun samples; `UserDefaults` for other settings; no accounts or cloud sync
-- **Forward-only history** — Supplement changes apply from the date changed; historical estimates are never rewritten
+- **Dated plans** — Lab entry can replay earlier days using the supplement history and current profile.
 
 ## Getting Started
 
@@ -142,13 +133,13 @@ vitamin-d-tracker/
    open VitaminDTracker.xcodeproj
    ```
 
-   Or if the project uses Swift Package Manager:
+   To work on the core library alone, open the Swift package instead.
 
    ```bash
    open Package.swift
    ```
 
-3. **Select a simulator or device** in Xcode's toolbar (iPhone recommended).
+3. **Select an iPhone simulator or device** in Xcode’s toolbar. The app targets iPhone only.
 
 4. **Build and run** with `⌘R`.
 
@@ -162,23 +153,11 @@ Run the full test suite from the command line:
 swift test
 ```
 
-Or use `⌘U` in Xcode. The suite includes 161 tests covering decay half-life correctness, D2/D3 differential behavior, forward-only supplement changes, multi-day catch-up idempotency, background-input convergence, sun exposure diminishing returns, SED overexposure thresholds, unit conversions (ng/mL ↔ nmol/L), baseline latitude/seasonal/skin-type effects, and Fitzpatrick skin type modeling.
+Or use `⌘U` in Xcode. The suite covers decay half-life correctness, D2/D3 differential behavior, forward-only supplement changes, multi-day catch-up idempotency, background-input convergence, sun exposure diminishing returns, SED overexposure thresholds, unit conversions (ng/mL ↔ nmol/L), baseline latitude/seasonal/skin-type effects, and Fitzpatrick skin type modeling.
 
-## Background Daily Updates
+## When daily updates run
 
-### Intended Behavior
-The estimated vitamin D level updates at midnight each day, applying:
-- Daily metabolic decay
-- Background input (diet + incidental sun, season-aware)
-- Daily supplement contribution
-
-### iOS Implementation
-iOS strictly limits background execution. The app uses:
-- `BGAppRefreshTask` for best-effort scheduled background processing
-- **Catch-up on app open**: When the app is launched, it computes all missed daily updates since the last known state
-
-### Correctness Guarantee
-Regardless of whether background tasks fire on time, the estimate is always correct when the app is opened. The catch-up mechanism replays all missing days from the last known anchor.
+The [dashboard](VitaminDTracker/Views/Dashboard/DashboardView.swift) checks for missed days when it appears or you pull to refresh. [DashboardViewModel](VitaminDTracker/ViewModels/DashboardViewModel.swift) uses the saved estimate and applies any missing calendar days. Finishing a version 2 session also checks for missed days. There is no scheduled midnight background task. If the app stays open overnight, refresh the dashboard to run the check.
 
 ## Analytics
 
@@ -193,29 +172,9 @@ To add remote analytics (e.g., TelemetryDeck, PostHog, or similar privacy-consci
 
 ## Known Limitations
 
-### Modeling assumptions that affect accuracy
-
-The estimate is built from population-average science and a number of deliberate simplifications. None of these make the app unusable, but each is a place where your real level may diverge from the number shown. They are listed roughly in order of how much they could shift an individual's estimate, and we'd rather be upfront about them than imply more precision than the model has.
-
-1. **The starting baseline is a population estimate.** Without a lab result, your anchor is a population average adjusted for city, season, and skin type. Real individual levels vary widely around that average, so the starting point alone can be off by a large margin until you enter a blood test.
-2. **Supplement response is treated as linear.** The model adds about 10 ng/mL per 1,000 IU/day regardless of your current level or body weight. In reality the response is larger when you are deficient and smaller when you are already replete or have a higher BMI.
-3. **Sun production relies on average conversion constants.** Turning UV exposure into a vitamin D figure multiplies several population-average constants together, so the absolute amount credited for a sun session is one of the rougher numbers in the app.
-4. **Weather between samples is extrapolated.** V2 requests updated UV while active and integrates changing sun position. Background gaps and cached readings do not reconstruct actual historical cloud conditions.
-5. **A single 21-day half-life is used for everyone.** The published range is 15-25 days and varies between individuals, which affects how quickly levels fall and how fast supplements take effect.
-6. **The "background" diet-and-incidental-sun term is a modeling construct.** It is tuned so an untracked person settles at their estimated baseline rather than decaying toward zero. It is internally consistent but inherits whatever error is in the baseline estimate (#1).
-7. **Logged sun may overlap the background.** Logged sessions are counted as additional to the incidental sun built into the baseline. Logging routine exposure the baseline already assumes (e.g. a daily commute) can double count it; the app cannot tell the two apart.
-8. **Cloud cover and exposed-skin fraction are rough inputs.** Both are simple, user-estimated factors applied linearly, so casual estimates flow straight into the result.
-9. **No hard ceiling is applied to serum levels.** V2 solar production saturates by daily exposure dose, but supplemental response remains linear and can still produce unrealistic estimates at extreme doses.
-10. **D2 is modeled only as weaker D3.** It is credited at 50% potency but uses the same decay as D3, even though D2 actually clears from the body differently.
-11. **Lab results are treated as exact.** A blood test resets the estimate to its measured value without accounting for the normal variation between labs and assay methods (commonly around 10-15%).
-12. **Seasonal changes lag reality slightly.** Because the level is pulled toward each day's baseline through a multi-week half-life, the modeled seasonal high and low can trail the actual change in sunlight by a few weeks.
-
-### Operational limitations
-
-- **Clear-sky UV fallback** — When WeatherKit is unavailable (offline, or the entitlement isn't configured), UV index comes from an astronomical model that's correct for sun *position* but blind to cloud cover, ozone anomalies, aerosols, and altitude. A clear-sky model in Seattle in June will say UV 8 while it's drizzling.
-- **iOS background scheduling** — True midnight-exact background execution is not guaranteed by iOS. The app uses `BGAppRefreshTask` as the best available approximation and replays missed updates on next launch.
-- **Analytics gaps** — Exact download counts are only available via App Store Connect, not within the app itself. In-app analytics are lightweight and privacy-conscious.
-- **Not medical advice** — This app is for personal wellness estimation only. It should never be used as a substitute for professional medical care, vitamin D testing, or supplementation guidance from a qualified healthcare provider.
+- **Individual variation.** The app uses fixed coefficients and treats entered labs as exact. It does not fit responses to body weight, absorption or assay variability. The supplement term has no upper bound. Extreme inputs can produce unrealistic estimates.
+- **Location and weather.** Replaying past days uses the current home location and skin type. The clear-sky model omits local ozone, altitude and aerosols. The app relies on reported exposed area and cannot measure the UV reaching a person’s skin.
+- **Timing.** The serum estimate responds gradually to the moving baseline. Weather gaps, travel and missing sessions can affect the projection.
 
 ## Contributing
 

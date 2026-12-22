@@ -128,7 +128,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Your health records stay on this device. Sun Session sends location coordinates to Apple Weather for UV readings. Deleting your records returns you to onboarding. Local usage counts and dates remain.")
+                    Text("Your health records stay on this device. Sun Session sends location coordinates to Apple Weather for UV readings. Deleting your data also clears local usage counts and dates and returns you to onboarding.")
                         .font(.system(size: 12))
                 }
             }
@@ -148,7 +148,7 @@ struct SettingsView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This permanently removes your profile, lab results, supplement history, and sun sessions from this device. This cannot be undone.")
+                Text("This permanently removes your profile, lab results, supplement history, sun sessions, and local usage data from this device. This cannot be undone.")
             }
 
             // MARK: - Sheets
@@ -419,10 +419,23 @@ struct ModelAssumptionsSheet: View {
                         .foregroundColor(.textPrimary)
                         .padding()
 
-                    Text("See MODELING.md in the repository for full scientific references and methodology.")
-                        .font(.system(size: 13, design: .rounded))
-                        .foregroundColor(.textSecondary)
-                        .padding(.horizontal)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Scientific References")
+                            .font(.headline)
+                        Text("These studies inform the model. The app’s estimates have not been clinically validated.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+
+                        reference("Vitamin D overview — NIH", "https://ods.od.nih.gov/factsheets/VitaminD-HealthProfessional/")
+                        reference("Vitamin D half-life — Jones et al. (2014)", "https://pubmed.ncbi.nlm.nih.gov/24885631/")
+                        reference("Supplement dose and response — Heaney et al. (2003)", "https://pubmed.ncbi.nlm.nih.gov/12499343/")
+                        reference("Vitamin D2 and D3 — Tripkovic et al. (2012)", "https://pubmed.ncbi.nlm.nih.gov/22552031/")
+                        reference("Skin pigmentation and sunlight — Young et al. (2020)", "https://pubmed.ncbi.nlm.nih.gov/31883961/")
+                        reference("UV exposure and vitamin D — Webb et al. (2021)", "https://pubmed.ncbi.nlm.nih.gov/34519278/")
+                        Divider()
+                        reference("Full methodology and references", "https://github.com/KateCatlin/vitamin-d-tracker/blob/main/MODELING.md")
+                    }
+                    .padding([.horizontal, .bottom])
                 }
             }
             .navigationTitle("Model Assumptions")
@@ -432,6 +445,19 @@ struct ModelAssumptionsSheet: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func reference(_ title: LocalizedStringKey, _ address: String) -> some View {
+        if let url = URL(string: address) {
+            Link(destination: url) {
+                Label(title, systemImage: "arrow.up.right.square")
+                    .font(.subheadline)
+                    .multilineTextAlignment(.leading)
+                    .frame(minHeight: 44, alignment: .leading)
+            }
+            .tint(.blue)
         }
     }
 }

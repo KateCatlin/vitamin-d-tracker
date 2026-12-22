@@ -22,7 +22,7 @@ Opening this policy or the project’s issue tracker connects you to GitHub, whi
 
 ## Retention and deletion
 
-The app keeps your records locally until you remove them. To clear your profile, lab results, supplement history, estimates, daily logs, and sun sessions, choose **Settings → Privacy → Delete All Data** and confirm. Use this before uninstalling because Keychain items can survive app removal. This reset leaves local usage counters and event dates in place. Deleting the app removes its local preferences and counters. These steps do not erase existing device backups or records held by external services.
+The app keeps your records locally until you remove them. To clear your profile, lab results, supplement history, estimates, daily logs, and sun sessions, choose **Settings → Privacy → Delete All Data** and confirm. Use this before uninstalling because Keychain items can survive app removal. The reset also clears local usage counts and last-use dates. New activity after the reset starts a new history. These steps do not erase existing device backups or records held by external services.
 
 ## Questions and changes
 

@@ -183,6 +183,7 @@ public final class PersistenceManager {
     // MARK: - Reset
 
     public func resetAll() {
+        AnalyticsService(defaults: defaults).resetAll()
         let allKeys = [
             Keys.userProfile, Keys.testResults, Keys.supplementPlans,
             Keys.sunSessions, Keys.currentEstimate, Keys.dailyEvents,
