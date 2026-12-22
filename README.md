@@ -1,6 +1,6 @@
 # ☀️ Vitamin D Tracker
 
-[Privacy Policy](PRIVACY.md)
+[Support](SUPPORT.md) · [Privacy Policy](PRIVACY.md)
 
 A native iPhone app that helps you estimate your current vitamin D level over time using lab results, daily supplementation, geographic and seasonal baselines, Fitzpatrick skin type, and tracked sun exposure sessions.
 
