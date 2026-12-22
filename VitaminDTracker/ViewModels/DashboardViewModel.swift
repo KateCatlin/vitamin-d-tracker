@@ -11,6 +11,7 @@ import Combine
 class DashboardViewModel: ObservableObject {
 
     @Published var currentEstimate: VitaminDStateEstimate?
+    @Published var anchorTestDate: Date?
     @Published var baselineLevel: Double = 0
     @Published var currentSupplement: SupplementPlan?
     @Published var lastSunSession: SunExposureSession?
@@ -24,6 +25,8 @@ class DashboardViewModel: ObservableObject {
         performCatchUpIfNeeded()
 
         currentEstimate = persistence.currentEstimate
+        // Each entry reanchors the model, even when an older test is entered later.
+        anchorTestDate = currentEstimate?.source == .geographicEstimate ? nil : persistence.testResults.last?.testDate
         currentSupplement = persistence.currentSupplementPlan
         lastSunSession = persistence.mostRecentSunSession
 
@@ -84,14 +87,6 @@ class DashboardViewModel: ObservableObject {
     }
 
     var estimatedLevelUnit: String { "ng/mL" }
-
-    var sourceLabel: String {
-        currentEstimate?.source.rawValue ?? "Unknown"
-    }
-
-    var confidenceLabel: String {
-        currentEstimate?.confidence.rawValue ?? "Unknown"
-    }
 
     var levelInterpretation: String {
         currentEstimate?.levelInterpretation ?? "Unknown"

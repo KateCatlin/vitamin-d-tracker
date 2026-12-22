@@ -30,10 +30,6 @@ struct DashboardView: View {
                     // Recent session card
                     RecentSessionCard(summary: viewModel.lastSessionSummary)
                         .padding(.horizontal, 20)
-
-                    // Disclaimer banner
-                    DisclaimerBanner()
-                        .padding(.horizontal, 20)
                 }
                 .padding(.vertical, 16)
             }
@@ -55,6 +51,7 @@ struct DashboardView: View {
 
 struct VitaminDLevelCard: View {
     @ObservedObject var viewModel: DashboardViewModel
+    @State private var showingDetails = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -63,11 +60,17 @@ struct VitaminDLevelCard: View {
                 Text("Estimated Vitamin D")
                     .sectionHeading()
                 Spacer()
-                SourceBadge(
-                    text: viewModel.sourceLabel,
-                    color: viewModel.currentEstimate?.source == .labMeasurement
-                        ? .healthGreen : .sunOrange
-                )
+                Button {
+                    showingDetails = true
+                } label: {
+                    Image(systemName: "info.circle")
+                        .font(.title3)
+                        .foregroundStyle(Color.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("How your vitamin D level is estimated")
+                .disabled(viewModel.currentEstimate == nil)
             }
 
             // Big number
@@ -84,18 +87,59 @@ struct VitaminDLevelCard: View {
             Text(viewModel.levelInterpretation)
                 .font(.system(size: 16, weight: .semibold, design: .rounded))
                 .foregroundColor(viewModel.levelColor)
-
-            // Confidence
-            HStack(spacing: 4) {
-                Image(systemName: "info.circle")
-                    .font(.system(size: 11))
-                Text("Confidence: \(viewModel.confidenceLabel)")
-                    .font(.system(size: 12, design: .rounded))
-            }
-            .foregroundColor(.textSecondary)
         }
         .softCard()
         .padding(.horizontal, 20)
+        .sheet(isPresented: $showingDetails) {
+            if let estimate = viewModel.currentEstimate {
+                EstimateDetails(estimate: estimate, testDate: viewModel.anchorTestDate)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+        }
+    }
+}
+
+private struct EstimateDetails: View {
+    let estimate: VitaminDStateEstimate
+    let testDate: Date?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if estimate.source == .labMeasurement {
+                        Text("Your blood test result from \(testDate ?? estimate.date, format: .dateTime.month(.wide).day().year()).")
+                    } else if let testDate {
+                        Text("Based on your blood test from \(testDate, format: .dateTime.month(.wide).day().year()), adjusted for supplements, sun exposure, and changes over time.")
+                    } else {
+                        Text("Your estimate is based on your location, skin type, season, supplements, and sun exposure. A blood test can improve your estimate.")
+                    }
+
+                    Text("Remember, this is an estimate only. Consult a healthcare professional before making medical decisions.")
+
+                    if let url = URL(string: "https://github.com/KateCatlin/vitamin-d-tracker/blob/main/MODELING.md") {
+                        Link(destination: url) {
+                            HStack(spacing: 4) {
+                                Text("How it’s calculated")
+                                Image(systemName: "arrow.up.right")
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                    }
+                }
+                .font(.body)
+                .padding()
+            }
+            .navigationTitle("About this estimate")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
     }
 }
 
