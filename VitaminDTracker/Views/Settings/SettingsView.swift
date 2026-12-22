@@ -115,11 +115,11 @@ struct SettingsView: View {
                         .font(.system(size: 12))
                 }
 
-                // Privacy / data section.
-                // GDPR right-to-erasure: even though all data is local,
-                // users in the EU (and good practice everywhere) need a
-                // single-tap way to wipe everything the app holds.
                 Section {
+                    if let url = URL(string: "https://github.com/KateCatlin/vitamin-d-tracker/blob/main/PRIVACY.md") {
+                        Link("Privacy Policy", destination: url)
+                    }
+
                     Button(role: .destructive) {
                         viewModel.showDeleteConfirmation = true
                     } label: {
@@ -128,7 +128,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("All data stays on this device. Nothing is sent to a server. Deleting removes your profile, lab results, supplement history, and sun sessions, then returns to onboarding.")
+                    Text("Your health records stay on this device. Sun Session sends location coordinates to Apple Weather for UV readings. Deleting your records returns you to onboarding. Local usage counts and dates remain.")
                         .font(.system(size: 12))
                 }
             }
