@@ -150,7 +150,7 @@ vitamin-d-tracker/
 
 4. **Build and run** with `⌘R`.
 
-5. **(Optional) Enable WeatherKit** for live UV index readings. In the Apple Developer portal, enable the **WeatherKit** capability for your App ID, then add the `com.apple.developer.weatherkit` entitlement to the app target in Xcode (Signing & Capabilities → + Capability → WeatherKit). Without this the app silently falls back to the offline clear-sky model — fully functional, just blind to today's actual cloud cover.
+5. **Enable WeatherKit** for live UV readings. The app target includes the entitlement. In [Apple Developer](https://developer.apple.com/help/account/services/weatherkit/), enable WeatherKit under both **App Services** and **App Capabilities** for the signing team's App ID, then rebuild with a regenerated provisioning profile. Without this the app silently falls back to the offline clear-sky model — fully functional, just blind to today's actual cloud cover.
 
 ### Running Tests
 

@@ -53,7 +53,7 @@ final class UVIndexProvider {
     /// a timescale of tens of minutes; 15 min keeps the displayed
     /// value from going stale across a sun session while keeping
     /// requests well under quota even with heavy use.
-    private let cacheTTL: TimeInterval = 15 * 60
+    let cacheTTL: TimeInterval = 15 * 60
 
     private struct CacheKey: Hashable {
         // Round to ~1 km so wandering around the same beach doesn't
@@ -133,7 +133,7 @@ final class UVIndexProvider {
             // at debug only — this is an expected path on a beach with
             // no signal, not an app error.
             #if DEBUG
-            print("[UVIndexProvider] WeatherKit fetch failed: \(error)")
+            print("[UVIndexProvider] WeatherKit fetch failed: \(error as NSError)")
             #endif
             return nil
         }
