@@ -12,31 +12,16 @@ struct OnboardingContainerView: View {
             VStack(spacing: 0) {
                 // Progress indicator
                 ProgressBar(
-                    currentStep: viewModel.currentStep.rawValue,
-                    totalSteps: OnboardingViewModel.OnboardingStep.allCases.count
+                    currentStep: viewModel.currentStepIndex,
+                    totalSteps: viewModel.onboardingSteps.count
                 )
                 .padding(.horizontal, 24)
                 .padding(.top, 12)
 
                 // Content
-                TabView(selection: $viewModel.currentStep) {
-                    WelcomeView()
-                        .tag(OnboardingViewModel.OnboardingStep.welcome)
-
-                    CitySelectionView(viewModel: viewModel)
-                        .tag(OnboardingViewModel.OnboardingStep.citySelection)
-
-                    TestResultInputView(viewModel: viewModel)
-                        .tag(OnboardingViewModel.OnboardingStep.testResult)
-
-                    SupplementInputView(viewModel: viewModel)
-                        .tag(OnboardingViewModel.OnboardingStep.supplement)
-
-                    DisclaimerView()
-                        .tag(OnboardingViewModel.OnboardingStep.disclaimer)
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .animation(.easeInOut(duration: 0.3), value: viewModel.currentStep)
+                stepContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .animation(.easeInOut(duration: 0.3), value: viewModel.currentStep)
 
                 // Navigation buttons
                 HStack(spacing: 16) {
@@ -66,6 +51,25 @@ struct OnboardingContainerView: View {
         }
         .onChange(of: viewModel.isComplete) { _, isComplete in
             if isComplete { onComplete() }
+        }
+    }
+
+    // Button navigation keeps required answers from being skipped by a swipe.
+    @ViewBuilder
+    private var stepContent: some View {
+        switch viewModel.currentStep {
+        case .welcome:
+            WelcomeView()
+        case .citySelection:
+            CitySelectionView(viewModel: viewModel)
+        case .testResult:
+            TestResultInputView(viewModel: viewModel)
+        case .supplement:
+            SupplementInputView(viewModel: viewModel)
+        case .supplementStart:
+            SupplementStartInputView(viewModel: viewModel)
+        case .disclaimer:
+            DisclaimerView()
         }
     }
 }
