@@ -109,9 +109,10 @@ struct SettingsView: View {
                             .foregroundColor(.textSecondary)
                     }
                 } header: {
-                    Text("About")
+                    Text(verbatim: "Sunlevel: Vitamin D Tracker")
+                        .textCase(nil)
                 } footer: {
-                    Text("Vitamin D Tracker provides estimates only. This is not medical advice. Consult a healthcare provider for vitamin D testing and supplementation guidance.")
+                    Text("Estimates only. This is not medical advice. Consult a healthcare provider for vitamin D testing and supplementation guidance.")
                         .font(.system(size: 12))
                 }
 

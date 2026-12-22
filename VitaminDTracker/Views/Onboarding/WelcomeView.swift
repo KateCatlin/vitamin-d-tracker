@@ -18,10 +18,10 @@ struct WelcomeView: View {
                 )
                 .shadow(color: .sunYellow.opacity(0.3), radius: 20, x: 0, y: 5)
 
-            Text("Vitamin D Tracker")
+            Text(verbatim: "Sunlevel")
                 .friendlyTitle()
 
-            Text("Estimate your vitamin D level using\nsun exposure, supplements, and lab results.")
+            Text("Estimate your vitamin D level using sun exposure, supplements, and lab results.")
                 .bodyText()
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
