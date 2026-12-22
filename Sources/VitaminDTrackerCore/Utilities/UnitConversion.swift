@@ -44,4 +44,14 @@ public struct UnitConversion {
     public static func microgramsToIU(_ mcg: Double) -> Double {
         mcg * 40.0
     }
+
+    /// Formats a blood-level change such as "+0.01 ng/mL" with enough precision
+    /// that a real gain never displays as "+0.0". Gains of 1 ng/mL or more use
+    /// one decimal, smaller gains two, and anything that would round to 0.00 shows "<0.01".
+    public static func formattedLevelChange(_ ngML: Double) -> String {
+        guard ngML.isFinite, ngML > 0 else { return "+0 ng/mL" }
+        if ngML < 0.005 { return "+<0.01 ng/mL" }
+        if ngML < 1 { return String(format: "+%.2f ng/mL", ngML) }
+        return String(format: "+%.1f ng/mL", ngML)
+    }
 }

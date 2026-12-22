@@ -36,28 +36,21 @@ public struct ModelingAssumptions: Codable, Sendable {
 
     // MARK: - Sun Exposure
 
-    /// Minimum UV index required for meaningful vitamin D synthesis.
-    /// At UVI below 3, UVB radiation is insufficient for the skin to
-    /// produce vitamin D. Widely supported by dermatological research.
-    /// Sources: Examine.com, GrassrootsHealth, CircadianSync
+    /// Existing session-entry policy, NOT a biological synthesis threshold.
+    /// Low-UV intervals within a session still accumulate dose.
     public static let minimumUVIndexForVitaminD: Double = 3.0
 
-    /// Base vitamin D production rate in IU per minute of full-body exposure
-    /// at UV index 1, with clear sky.
-    /// At UV index ~7 with ~25% skin exposed, fair-skinned individuals produce
-    /// roughly 1000 IU in 10-15 minutes. We derive our constant from this.
-    /// Source: Holick, 2007; Webb & Holick, 1988
-    public static let baseIUPerMinuteAtUVI1: Double = 5.7
+    /// Reference high-sun, small-dose slope for full-body exposure at UVI 1:
+    /// 0.015 SED/min × 2 SDD/SED × SolarDoseModel.wholeBodyIUPerSDD = 96 IU/min.
+    /// Not a universal biological rate. Time-resolved sessions use
+    /// SolarDoseModel instead of this convenience slope.
+    public static let baseIUPerMinuteAtUVI1: Double = 0.015 * 2 * SolarDoseModel.wholeBodyIUPerSDD
 
-    /// Convert IU produced from sun exposure to approximate ng/mL change.
-    /// A single dose response is roughly 1 ng/mL per 1000-1500 IU acute dose.
-    /// We use 1 ng/mL per 1200 IU as a middle estimate.
+    /// Legacy display conversion ONLY. V2 uses independently stored equivalent IU
+    /// and the same serum input per IU as supplements, released over subsequent days.
     public static let iuPerNgMLAcuteDose: Double = 1200.0
 
-    /// Maximum useful UV exposure duration factor.
-    /// After ~30 minutes of high UV exposure, vitamin D production plateaus
-    /// due to photodegradation of previtamin D3.
-    /// Source: Holick, 2004
+    /// Legacy compatibility constant. V2 saturation uses dose, not elapsed minutes.
     public static let maxEffectiveMinutesHighUV: Double = 30.0
 
     // MARK: - Baseline Estimation
@@ -143,7 +136,8 @@ public struct ModelingAssumptions: Codable, Sendable {
         • Supplement effect: ~\(Int(steadyStateRisePerThousandIU)) ng/mL rise per 1000 IU/day D3 at steady state (marginal, on top of baseline)
         • D2 effectiveness: 50% of D3
         • Background input: diet (~190 IU/day) + incidental sun, sized so the model holds the location/season/skin-type baseline with no supplement
-        • Sun production: ~\(String(format: "%.1f", baseIUPerMinuteAtUVI1)) IU/min at UVI 1 (full body, clear sky)
+        • Sun production: versioned accumulated UV dose; provisional CIE-based calibration
+        • Sun response: shared D3 input conversion, released over subsequent days
         • Sunburn warning: skin-type-specific SED thresholds (Fitzpatrick I–VI)
         • Default sunburn threshold: \(defaultSunburnThresholdSED) SED (type II / fair skin)
         • Vitamin D production: adjusted by Fitzpatrick skin type (melanin absorption)

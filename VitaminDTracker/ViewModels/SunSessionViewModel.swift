@@ -70,6 +70,7 @@ class SunSessionViewModel: ObservableObject {
             guard let self else { return }
             self.currentLocationUVIndex = reading.value
             self.uvIndexSource = reading.source
+            self.uvReferenceDate = reading.fetchedAt
         }
     }
 
@@ -86,6 +87,9 @@ class SunSessionViewModel: ObservableObject {
     // MARK: - Timer
 
     private var timer: Timer?
+    private var uvRefreshTask: Task<Void, Never>?
+    private var lastUVRefresh = Date.distantPast
+    private var uvReferenceDate: Date?
     private let persistence = PersistenceManager.shared
 
     // MARK: - Computed
@@ -107,13 +111,14 @@ class SunSessionViewModel: ObservableObject {
         return String(format: "%02d:%02d", minutes, secs)
     }
 
+    /// Eventual blood-level change; for v2 sessions it arrives over later days.
     var gainFormatted: String {
-        String(format: "+%.2f ng/mL", estimatedGain)
+        UnitConversion.formattedLevelChange(estimatedGain)
     }
 
     /// Estimated gain converted to IU (the unit people know from supplements).
     var estimatedGainIU: Double {
-        estimatedGain * ModelingAssumptions.iuPerNgMLAcuteDose
+        currentSession?.estimatedEquivalentIU ?? 0
     }
 
     var gainIUFormatted: String {
@@ -125,13 +130,13 @@ class SunSessionViewModel: ObservableObject {
     }
 
     var uvRiskLevel: UVRiskLevel {
-        UVRiskCalculator.riskLevel(uvIndex: estimatedUVIndex)
+        UVRiskCalculator.riskLevel(uvIndex: effectiveSessionUV)
     }
 
     var maxSafeMinutes: Double? {
         UVRiskCalculator.maxSafeExposureMinutes(
-            uvIndex: estimatedUVIndex,
-            cloudCoverFraction: cloudCoverFraction,
+            uvIndex: effectiveSessionUV,
+            cloudCoverFraction: 0,
             skinType: userSkinType
         )
     }
@@ -168,6 +173,70 @@ class SunSessionViewModel: ObservableObject {
 
     // MARK: - Actions
 
+    private var effectiveSessionUV: Double {
+        SolarDoseModel.effectiveUV(makeExposureSample(at: Date()))
+    }
+
+    private func makeExposureSample(at date: Date) -> SolarExposureSample {
+        SolarExposureSample(
+            date: date,
+            uvIndex: estimatedUVIndex,
+            source: uvIndexSource == .weatherKit ? .weatherAdjusted : .clearSkyModel,
+            skinFraction: skinExposureFraction,
+            cloudFraction: cloudCoverFraction,
+            skinType: userSkinType,
+            uvReferenceDate: uvIndexSource == .weatherKit ? uvReferenceDate : nil
+        )
+    }
+
+    /// Record parameter changes prospectively; never apply today's slider values
+    /// to the whole elapsed session. Called before each persistence/clock update.
+    private func recordExposureSample(at date: Date) {
+        guard var session = currentSession, var calculation = session.calculation else { return }
+        let sample = makeExposureSample(at: date)
+        if let last = calculation.samples.last,
+           last.uvIndex == sample.uvIndex, last.source == sample.source,
+           last.skinFraction == sample.skinFraction, last.cloudFraction == sample.cloudFraction,
+           last.skinType == sample.skinType, last.uvReferenceDate == sample.uvReferenceDate { return }
+        calculation.samples.append(sample)
+        session.calculation = calculation
+        currentSession = session
+    }
+
+    /// Fetch at most once every five minutes. Missed/background intervals are
+    /// extrapolated using sun position and the last weather attenuation, not a frozen UV.
+    private func refreshActiveUVIfNeeded(at date: Date) {
+        guard uvRefreshTask == nil, date.timeIntervalSince(lastUVRefresh) >= 300,
+              let session = currentSession else { return }
+        lastUVRefresh = date
+        uvRefreshTask = Task { [weak self] in
+            let reading = await UVIndexProvider.shared.currentUVIndex(for: session.location)
+            guard let self, !Task.isCancelled, self.isSessionActive,
+                  self.currentSession?.id == session.id else { return }
+            self.estimatedUVIndex = reading.value
+            self.uvIndexSource = reading.source
+            self.uvReferenceDate = reading.fetchedAt
+            self.recordExposureSample(at: Date())
+            if let updated = self.currentSession { self.persistence.updateSunSession(updated) }
+            self.uvRefreshTask = nil
+        }
+    }
+
+    private func updateAccumulatedExposure(through date: Date) {
+        guard let session = currentSession, session.calculation != nil else { return }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: session.calculation?.timeZoneIdentifier ?? "") ?? .current
+        let firstDay = calendar.startOfDay(for: session.startTime)
+        let sessionsOnSameDays = persistence.sunSessions.filter {
+            $0.id != session.id && ($0.endTime ?? date) >= firstDay && $0.startTime <= date
+        }
+        var sessions = sessionsOnSameDays
+        sessions.append(session)
+        let updated = SolarDoseModel.recalculate(sessions, through: date)
+        currentSession = updated.first { $0.id == session.id }
+        estimatedGain = currentSession?.estimatedSerumInput ?? 0
+    }
+
     func startSession() {
         let location = resolveSessionLocation()
 
@@ -177,16 +246,20 @@ class SunSessionViewModel: ObservableObject {
         // worked, and the clear-sky number when it didn't. Falling
         // through to the estimator handles the edge where a session
         // is started programmatically without the screen mounted.
-        estimatedUVIndex = currentLocationUVIndex > 0
+        estimatedUVIndex = uvIndexSource == .weatherKit || currentLocationUVIndex > 0
             ? currentLocationUVIndex
             : BaselineEstimator.estimateUVIndex(location: location)
 
+        let now = Date()
+        lastUVRefresh = now
         let session = SunExposureSession(
             location: location,
-            startTime: Date(),
+            startTime: now,
             skinExposureFraction: skinExposureFraction,
             cloudCoverFraction: cloudCoverFraction,
-            estimatedUVIndex: estimatedUVIndex
+            estimatedUVIndex: estimatedUVIndex,
+            // Book exposure to the session location's calendar day, not the phone's.
+            calculation: SunExposureCalculation(location: location, samples: [makeExposureSample(at: now)])
         )
 
         currentSession = session
@@ -210,6 +283,7 @@ class SunSessionViewModel: ObservableObject {
     /// the user's most recent skin/cloud adjustments rather than the
     /// values from session start.
     func persistInProgressParameters() {
+        recordExposureSample(at: Date())
         guard isSessionActive, var session = currentSession else { return }
         session.skinExposureFraction = skinExposureFraction
         session.cloudCoverFraction = cloudCoverFraction
@@ -244,6 +318,11 @@ class SunSessionViewModel: ObservableObject {
         skinExposureFraction = orphan.skinExposureFraction
         cloudCoverFraction = orphan.cloudCoverFraction
         estimatedUVIndex = orphan.estimatedUVIndex
+        if let sample = orphan.calculation?.samples.last {
+            estimatedUVIndex = sample.uvIndex
+            uvIndexSource = sample.source == .weatherAdjusted ? .weatherKit : .clearSkyModel
+            uvReferenceDate = sample.uvReferenceDate
+        }
 
         if orphan.durationSeconds > Self.maxRecoverableSessionSeconds {
             // Stale. Assume they stopped at the 1-hour mark and credit
@@ -279,18 +358,19 @@ class SunSessionViewModel: ObservableObject {
     private func finalizeSession(endTime: Date) {
         timer?.invalidate()
         timer = nil
+        uvRefreshTask?.cancel()
+        uvRefreshTask = nil
+        if currentSession?.calculation != nil {
+            recordExposureSample(at: min(Date(), endTime))
+            updateAccumulatedExposure(through: endTime)
+        }
         isSessionActive = false
 
         guard var session = currentSession else { return }
 
         let finalDurationSeconds = endTime.timeIntervalSince(session.startTime)
-        let finalGain = SunExposureCalculator.estimateVitaminDGain(
-            uvIndex: estimatedUVIndex,
-            skinExposureFraction: skinExposureFraction,
-            cloudCoverFraction: cloudCoverFraction,
-            durationMinutes: finalDurationSeconds / 60.0,
-            skinType: userSkinType
-        )
+        let finalGain = session.calculation == nil
+            ? legacyGain(durationMinutes: finalDurationSeconds / 60) : 0
 
         session.endTime = endTime
         session.estimatedVitaminDGain = finalGain
@@ -301,21 +381,35 @@ class SunSessionViewModel: ObservableObject {
         // Update persistence
         persistence.updateSunSession(session)
 
-        // Update the current estimate
-        if var estimate = persistence.currentEstimate {
-            estimate = VitaminDStateEstimate(
+        // V2 input is released during subsequent daily updates. Catch up any
+        // missed days without advancing the anchor past unprocessed events.
+        if session.calculation != nil, let previous = persistence.currentEstimate {
+            let profile = persistence.userProfile
+            let update = DailyUpdateService.catchUp(
+                lastEstimate: previous, currentDate: endTime,
+                supplementPlans: persistence.supplementPlans,
+                sunSessions: persistence.sunSessions,
+                homeLocation: profile.homeLocation, skinType: profile.skinType
+            )
+            if !update.events.isEmpty {
+                persistence.currentEstimate = update.newEstimate
+                persistence.addDailyEvents(update.events)
+                persistence.lastDailyUpdateDate = endTime
+            }
+        } else if let estimate = persistence.currentEstimate {
+            let updated = VitaminDStateEstimate(
                 estimatedLevel: estimate.estimatedLevel + finalGain,
                 source: .modelEstimate,
                 confidence: estimate.confidence,
                 date: Date(),
-                note: "Updated after sun session (+\(String(format: "%.1f", finalGain)) ng/mL)"
+                note: "Updated after sun session (\(UnitConversion.formattedLevelChange(finalGain)))"
             )
-            persistence.currentEstimate = estimate
+            persistence.currentEstimate = updated
         }
 
         // Sync published values so SessionCompleteContent reflects the
         // (possibly capped) finalized numbers.
-        estimatedGain = finalGain
+        estimatedGain = session.estimatedSerumInput
         elapsedSeconds = finalDurationSeconds
         currentSession = session
         AnalyticsService.shared.log(.sunSessionCompleted)
@@ -349,33 +443,29 @@ class SunSessionViewModel: ObservableObject {
     func syncFromClock() {
         guard isSessionActive, let session = currentSession else { return }
 
+        let now = Date()
+        recordExposureSample(at: now)
+        refreshActiveUVIfNeeded(at: now)
+
         elapsedSeconds = session.durationSeconds
 
         // Update vitamin D gain estimate
-        estimatedGain = SunExposureCalculator.estimateVitaminDGain(
-            uvIndex: estimatedUVIndex,
-            skinExposureFraction: skinExposureFraction,
-            cloudCoverFraction: cloudCoverFraction,
-            durationMinutes: elapsedMinutes,
-            skinType: userSkinType
-        )
+        if session.calculation != nil {
+            updateAccumulatedExposure(through: now)
+        } else {
+            estimatedGain = legacyGain(durationMinutes: elapsedMinutes)
+        }
 
         // Update exposure percentage
-        exposurePercentage = UVRiskCalculator.exposurePercentage(
-            uvIndex: estimatedUVIndex,
-            durationMinutes: elapsedMinutes,
-            cloudCoverFraction: cloudCoverFraction,
-            skinType: userSkinType
-        )
+        let threshold = ModelingAssumptions.sunburnThreshold(for: userSkinType)
+        let accumulatedSED = currentSession?.calculation?.erythemalDose
+            ?? UVRiskCalculator.accumulatedSED(uvIndex: effectiveSessionUV,
+                                               durationMinutes: elapsedMinutes)
+        exposurePercentage = accumulatedSED / threshold
 
         // Check overexposure
         let wasOverexposed = isOverexposed
-        isOverexposed = UVRiskCalculator.isOverexposed(
-            uvIndex: estimatedUVIndex,
-            durationMinutes: elapsedMinutes,
-            cloudCoverFraction: cloudCoverFraction,
-            skinType: userSkinType
-        )
+        isOverexposed = exposurePercentage >= 1
 
         // Trigger alert on first overexposure detection
         if isOverexposed && !wasOverexposed && !hasShownOverexposureWarning {
@@ -386,5 +476,17 @@ class SunSessionViewModel: ObservableObject {
 
     deinit {
         timer?.invalidate()
+        uvRefreshTask?.cancel()
+    }
+
+    /// Finish a session created by an older app using its original assumptions.
+    /// Completed legacy sessions and their persisted historical credits are immutable.
+    private func legacyGain(durationMinutes: Double) -> Double {
+        let uv = estimatedUVIndex * (1 - 0.75 * min(max(cloudCoverFraction, 0), 1))
+        guard uv > 0, durationMinutes > 0 else { return 0 }
+        let tau = 300 / max(uv, 0.5)
+        return 5.7 * uv * min(max(skinExposureFraction, 0), 1)
+            * ModelingAssumptions.vitaminDProductionMultiplier(for: userSkinType)
+            * 1.5 * tau * (1 - exp(-durationMinutes / tau)) / 1200
     }
 }

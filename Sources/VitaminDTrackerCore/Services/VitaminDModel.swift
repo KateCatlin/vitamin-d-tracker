@@ -117,8 +117,9 @@ public struct VitaminDModel {
     ///
     /// Tracked sun sessions are *additional* to the background term: the
     /// baseline encodes typical incidental exposure (walk to the car, errands),
-    /// not deliberate sunbathing, so a logged 30-minute session is genuinely
-    /// additive.
+    /// not deliberate sun time, so a logged session is genuinely additive.
+    /// V2 sessions feed their input in over the following days; legacy
+    /// recorded gains are preserved as-is.
     ///
     /// - Parameters:
     ///   - anchorLevel: The starting level (from lab test or baseline estimate).
@@ -218,7 +219,7 @@ public struct VitaminDModel {
         }
     }
 
-    /// Sum the vitamin D gain from sun sessions completed on a specific day.
+    /// Sum the vitamin D gain reaching the blood from sun sessions on a specific day.
     static func sunGainForDay(
         date: Date,
         sessions: [SunExposureSession],
@@ -229,14 +230,30 @@ public struct VitaminDModel {
             return 0.0
         }
 
-        return sessions
+        let legacyGain = sessions
             .filter { session in
-                session.isCompleted &&
+                session.calculation == nil && session.isCompleted &&
                 session.startTime >= startOfDay &&
                 session.startTime < endOfDay
             }
             .reduce(0.0) { sum, session in
                 sum + session.estimatedVitaminDGain
             }
+
+        // V2: each exposure day's input is released over the following days.
+        var releasedInput = 0.0
+        for session in sessions where session.isCompleted && session.calculation?.version == SolarDoseModel.version {
+            guard let calculation = session.calculation else { continue }
+            var exposureCalendar = Calendar(identifier: .gregorian)
+            exposureCalendar.timeZone = TimeZone(identifier: calculation.timeZoneIdentifier) ?? calendar.timeZone
+            // Compare civil days in the recorded exposure zone, even after travel.
+            let targetDay = exposureCalendar.startOfDay(for: date)
+            for dose in calculation.dailyDoses {
+                let age = exposureCalendar.dateComponents([.day], from: dose.date, to: targetDay).day ?? 0
+                releasedInput += dose.equivalentIU * SolarDoseModel.serumInputPerIU
+                    * SolarDoseModel.releasedFraction(daysAfterExposure: age)
+            }
+        }
+        return legacyGain + releasedInput
     }
 }

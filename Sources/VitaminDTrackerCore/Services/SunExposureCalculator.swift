@@ -6,21 +6,22 @@ import Foundation
 /// - UV index
 /// - Exposed skin fraction
 /// - Cloud cover
-/// - Duration (with diminishing returns after ~30 min at high UV)
+/// - Dose-based normalized saturation
 /// - Fitzpatrick skin type (melanin reduces UV-B absorption)
 ///
 /// See MODELING.md for scientific references and methodology.
 public struct SunExposureCalculator {
 
-    /// Calculate estimated vitamin D production from a sun exposure session.
+    /// Reference constant-UV convenience calculation. Live sessions use
+    /// SolarDoseModel's versioned samples, sun angle, and shared daily saturation.
     ///
     /// - Parameters:
-    ///   - uvIndex: Current UV index at the location.
+    ///   - uvIndex: Clear-sky UV index; this API applies cloud attenuation.
     ///   - skinExposureFraction: Fraction of body surface area exposed (0.0-1.0).
     ///   - cloudCoverFraction: Cloud cover fraction (0.0 = clear, 1.0 = overcast).
     ///   - durationMinutes: Duration of exposure in minutes.
     ///   - skinType: User's Fitzpatrick skin type (nil uses the median multiplier).
-    /// - Returns: Estimated vitamin D production in ng/mL equivalent.
+    /// - Returns: Eventual serum input, released over later days, in ng/mL.
     public static func estimateVitaminDGain(
         uvIndex: Double,
         skinExposureFraction: Double,
@@ -28,7 +29,8 @@ public struct SunExposureCalculator {
         durationMinutes: Double,
         skinType: FitzpatrickSkinType? = nil
     ) -> Double {
-        guard uvIndex > 0, skinExposureFraction > 0, durationMinutes > 0 else {
+        guard uvIndex.isFinite, skinExposureFraction.isFinite, cloudCoverFraction.isFinite,
+              durationMinutes.isFinite, uvIndex > 0, skinExposureFraction > 0, durationMinutes > 0 else {
             return 0.0
         }
 
@@ -43,13 +45,13 @@ public struct SunExposureCalculator {
         let baseRate = ModelingAssumptions.baseIUPerMinuteAtUVI1
 
         // Fitzpatrick skin type multiplier — darker skin produces less vitamin D
-        let skinTypeMultiplier = ModelingAssumptions.vitaminDProductionMultiplier(for: skinType)
+        let skinTypeMultiplier = SolarDoseModel.pigmentationFactor(skinType)
 
         // Production rate scales with UV index, skin exposure, and skin type
         let productionRateIUPerMin = baseRate * effectiveUV * min(max(skinExposureFraction, 0.0), 1.0) * skinTypeMultiplier
 
         // Apply diminishing returns for long sessions
-        // Production plateaus after ~30 min at high UV due to previtamin D3 photodegradation
+        // Saturation is driven by dose, not an arbitrary 30-minute cutoff.
         let effectiveDuration = effectiveDurationMinutes(
             durationMinutes: durationMinutes,
             uvIndex: effectiveUV
@@ -58,33 +60,27 @@ public struct SunExposureCalculator {
         // Total IU produced
         let totalIU = productionRateIUPerMin * effectiveDuration
 
-        // Convert IU to ng/mL change
-        let ngMLGain = totalIU / ModelingAssumptions.iuPerNgMLAcuteDose
+        // Match supplement input conversion; this is not an instant blood rise.
+        let ngMLGain = totalIU * SolarDoseModel.serumInputPerIU
 
         return max(ngMLGain, 0.0)
     }
 
     /// Calculate effective duration accounting for diminishing returns.
     ///
-    /// At high UV, vitamin D production plateaus after ~30 minutes because
-    /// previtamin D3 is photodegraded to inactive isomers.
-    /// At lower UV, this takes longer to reach.
-    ///
-    /// Model: effective time = maxEffective * (1 - exp(-duration / timeConstant))
-    /// where timeConstant scales inversely with UV.
+    /// Model: tau * (1 - exp(-duration / tau)); initial slope is exactly one.
+    /// The reference spectrum has 2 SDD per SED; the characteristic dose is
+    /// SolarDoseModel.saturationSDD.
     static func effectiveDurationMinutes(
         durationMinutes: Double,
         uvIndex: Double
     ) -> Double {
         guard uvIndex > 0 else { return 0.0 }
 
-        // Time constant: at UVI 10, plateau reached around 30 min
-        // At UVI 3, plateau reached around 100 min
-        let timeConstant = ModelingAssumptions.maxEffectiveMinutesHighUV * 10.0 / max(uvIndex, 0.5)
+        let timeConstant = SolarDoseModel.saturationSDD / (uvIndex * 0.015 * 2)
 
         // Saturating exponential
-        let maxEffective = timeConstant * 1.5
-        let effective = maxEffective * (1.0 - exp(-durationMinutes / timeConstant))
+        let effective = timeConstant * (-expm1(-durationMinutes / timeConstant))
 
         return effective
     }
