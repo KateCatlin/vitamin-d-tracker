@@ -29,7 +29,7 @@ public struct BaselineEstimator {
     /// - Parameters:
     ///   - location: The user's home location.
     ///   - date: The date for the estimate (to account for seasonality).
-    ///   - skinType: Fitzpatrick skin type. When provided, the sun-derived
+    ///   - skinType: Fitzpatrick skin type. If omitted, the median multiplier applies. The sun-derived
     ///     portion of the baseline is scaled by `vitaminDProductionMultiplier`.
     ///     Diet is unaffected by melanin, so a small dietary floor is preserved.
     /// - Returns: Estimated 25(OH)D level in ng/mL.
@@ -48,7 +48,7 @@ public struct BaselineEstimator {
         // Skin-type adjustment: scale only the sun-derived portion.
         // Dietary intake (~190 IU/day ≈ ~2 ng/mL at steady state) is unaffected
         // by melanin, so we hold that floor constant and apply the multiplier
-        // to everything above it. With skinType nil or .typeII (multiplier 1.0)
+        // to everything above it. With .typeII (multiplier 1.0)
         // this is a no-op.
         let dietFloor = ModelingAssumptions.dietaryBaselineFloorNgML
         let sunPortion = max(unadjusted - dietFloor, 0.0)

@@ -119,9 +119,11 @@ public struct ModelingAssumptions: Codable, Sendable {
     }
 
     /// Returns the vitamin D production multiplier for a given Fitzpatrick skin type,
-    /// or 1.0 (fair skin reference) if skin type is unknown.
+    /// or the median of the six modeled multipliers if skin type is unknown.
     public static func vitaminDProductionMultiplier(for skinType: FitzpatrickSkinType?) -> Double {
-        skinType?.vitaminDProductionMultiplier ?? 1.0
+        if let skinType { return skinType.vitaminDProductionMultiplier }
+        return (FitzpatrickSkinType.typeIII.vitaminDProductionMultiplier
+            + FitzpatrickSkinType.typeIV.vitaminDProductionMultiplier) / 2
     }
 
     /// One SED = 100 J/m² of erythemally weighted UV.

@@ -19,7 +19,7 @@ public struct SunExposureCalculator {
     ///   - skinExposureFraction: Fraction of body surface area exposed (0.0-1.0).
     ///   - cloudCoverFraction: Cloud cover fraction (0.0 = clear, 1.0 = overcast).
     ///   - durationMinutes: Duration of exposure in minutes.
-    ///   - skinType: User's Fitzpatrick skin type (nil uses fair-skin reference).
+    ///   - skinType: User's Fitzpatrick skin type (nil uses the median multiplier).
     /// - Returns: Estimated vitamin D production in ng/mL equivalent.
     public static func estimateVitaminDGain(
         uvIndex: Double,
@@ -96,7 +96,7 @@ public struct SunExposureCalculator {
     ///   - skinExposureFraction: Fraction of skin exposed.
     ///   - cloudCoverFraction: Cloud cover fraction.
     ///   - elapsedMinutes: Minutes already spent in the sun.
-    ///   - skinType: User's Fitzpatrick skin type (nil uses fair-skin reference).
+    ///   - skinType: User's Fitzpatrick skin type (nil uses the median multiplier).
     /// - Returns: Estimated gain rate in ng/mL per minute.
     public static func currentGainRate(
         uvIndex: Double,

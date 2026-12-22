@@ -22,7 +22,6 @@
 		676120195C1FFBBB01BDFE30 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79CFCEC13B4BE4E19441E990 /* DashboardView.swift */; };
 		6838B878E99834F0BE970C4A /* AnalyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1A5E204E9DCA992B284691 /* AnalyticsService.swift */; };
 		69AAC9F5A7DF78148EE243E2 /* DashboardViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41E4448BA60E44B944CDCF63 /* DashboardViewModel.swift */; };
-		6DCA46195C7CFB45DE97B437 /* SkinTypeSelectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2526CA408843E04493ABF2CF /* SkinTypeSelectionView.swift */; };
 		7745A7474D341B9C0A357240 /* TestResultInputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 743DAE5A185D46A8A45F1043 /* TestResultInputView.swift */; };
 		8B21A9D0329A2BBFCAEABAC4 /* SupplementInputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6602E6BE781BE7B01B469232 /* SupplementInputView.swift */; };
 		8D30E3EBEBDA10ED64151F63 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4851ED0C64D0C20135F1064 /* ContentView.swift */; };
@@ -35,7 +34,6 @@
 		01EE6D3074D944073B5612D8 /* OnboardingContainerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingContainerView.swift; sourceTree = "<group>"; };
 		0EA136B160B94FB1DDCEEB4E /* KeychainStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStorage.swift; sourceTree = "<group>"; };
 		22F19B1C37FD55985A5904E2 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
-		2526CA408843E04493ABF2CF /* SkinTypeSelectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinTypeSelectionView.swift; sourceTree = "<group>"; };
 		33C28C0836FA6F3F3AD28B36 /* SunSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SunSessionView.swift; sourceTree = "<group>"; };
 		3A6146A6C909A74E1B599066 /* VitaminDTrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VitaminDTrackerApp.swift; sourceTree = "<group>"; };
 		41E4448BA60E44B944CDCF63 /* DashboardViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardViewModel.swift; sourceTree = "<group>"; };
@@ -164,7 +162,6 @@
 				7D0145E8F9D8CD4E28DA71EF /* CitySelectionView.swift */,
 				DCA0896A95870BC8DEE0F5D7 /* DisclaimerView.swift */,
 				01EE6D3074D944073B5612D8 /* OnboardingContainerView.swift */,
-				2526CA408843E04493ABF2CF /* SkinTypeSelectionView.swift */,
 				6602E6BE781BE7B01B469232 /* SupplementInputView.swift */,
 				743DAE5A185D46A8A45F1043 /* TestResultInputView.swift */,
 				476B5E2585B85B4E8953C249 /* WelcomeView.swift */,
@@ -283,7 +280,6 @@
 				1349B12525CE4EAD5C9261CE /* PersistenceManager.swift in Sources */,
 				4B6596C84ECDF4F95229DBF3 /* SettingsView.swift in Sources */,
 				07FF17ADFE79B443903938F7 /* SettingsViewModel.swift in Sources */,
-				6DCA46195C7CFB45DE97B437 /* SkinTypeSelectionView.swift in Sources */,
 				52411D95171D9E8C76D626B4 /* SunSessionView.swift in Sources */,
 				3A8E8A47E40B64B47026A398 /* SunSessionViewModel.swift in Sources */,
 				8B21A9D0329A2BBFCAEABAC4 /* SupplementInputView.swift in Sources */,

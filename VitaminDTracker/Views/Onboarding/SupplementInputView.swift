@@ -37,14 +37,15 @@ struct SupplementInputView: View {
                     .font(.system(size: 13, weight: .medium, design: .rounded))
                     .foregroundColor(.textSecondary)
 
-                HStack(spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 58), spacing: 6)], spacing: 8) {
                     ForEach([0, 400, 1000, 2000, 5000], id: \.self) { dose in
                         Button(dose == 0 ? "None" : "\(dose)") {
                             viewModel.dailyDoseText = dose == 0 ? "" : "\(dose)"
                         }
                         .font(.system(size: 14, weight: .medium, design: .rounded))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                         .background(
                             viewModel.dailyDoseText == (dose == 0 ? "" : "\(dose)")
                                 ? Color.sunYellow.opacity(0.3)
