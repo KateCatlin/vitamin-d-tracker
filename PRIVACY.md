@@ -9,14 +9,14 @@ Kate Catlin develops Vitamin D Tracker. You can use the app without an account. 
 The app uses information you provide to estimate vitamin D levels, show your history, and track sun exposure.
 
 - Your profile (including your chosen city and skin type), vitamin D blood test results, and sun sessions are stored in the device’s Keychain.
-- Supplement plans, daily updates, estimates, and preferences are stored in local app storage. Device backups may include this information depending on your settings.
+- Supplement plans, days you mark a supplement as not taken, daily updates, estimates, and preferences are stored in local app storage. Device backups may include this information depending on your settings.
 - The app records local counts and last-use dates for events such as opening the app, completing onboarding, starting a session, and entering a lab result. These counters do not contain the lab values. The app does not upload them to the developer.
 
 ## UV lookups and external services
 
-Opening Sun Session can trigger a UV lookup even before you start a timer. The app sends coordinates for the selected city or session location to Apple Weather through WeatherKit. It uses a default location if none is set. It does not request your phone’s GPS position or include your health records in the weather request. The app can reuse a UV reading for 15 minutes and estimates clear-sky UV if Apple Weather is unavailable.
+Opening Sun Session can trigger a UV lookup even before you start a timer. The app sends coordinates for the selected city or session location to Apple Weather through WeatherKit. When you add past time outside, the app also sends the period you entered, to the hour before and after it, to look up recorded UV. It uses a default location if none is set. It does not request your phone’s GPS position or include your health records in the weather request. The app can reuse a UV reading for 15 minutes and estimates clear-sky UV if Apple Weather is unavailable.
 
-To avoid these requests, avoid opening Sun Session. There is no separate switch for weather requests. Apple handles requests under [Apple’s privacy policy](https://www.apple.com/legal/privacy/). Apple may also provide the developer with App Store analytics or diagnostics under your Apple settings.
+To avoid these requests, avoid opening Sun Session and adding past time outside. There is no separate switch for weather requests. Apple handles requests under [Apple’s privacy policy](https://www.apple.com/legal/privacy/). Apple may also provide the developer with App Store analytics or diagnostics under your Apple settings.
 
 Opening this policy or the project’s issue tracker connects you to GitHub, which handles visits under [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 

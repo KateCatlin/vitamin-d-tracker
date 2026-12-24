@@ -20,6 +20,7 @@ public struct DailyUpdateService {
     ///   - sunSessions: All completed sun sessions.
     ///   - homeLocation: Optional. User's home location.
     ///   - skinType: Optional. User's skin type.
+    ///   - skippedSupplementDays: Days the user reported not taking their dose.
     /// - Returns: The new estimate and all daily events generated.
     public static func catchUp(
         lastEstimate: VitaminDStateEstimate,
@@ -27,7 +28,8 @@ public struct DailyUpdateService {
         supplementPlans: [SupplementPlan],
         sunSessions: [SunExposureSession],
         homeLocation: HomeLocation? = nil,
-        skinType: FitzpatrickSkinType? = nil
+        skinType: FitzpatrickSkinType? = nil,
+        skippedSupplementDays: Set<CivilDay> = []
     ) -> (newEstimate: VitaminDStateEstimate, events: [DailyUpdateEvent]) {
         let (level, events) = VitaminDModel.computeCurrentLevel(
             anchorLevel: lastEstimate.estimatedLevel,
@@ -36,7 +38,8 @@ public struct DailyUpdateService {
             supplementPlans: supplementPlans,
             sunSessions: sunSessions,
             homeLocation: homeLocation,
-            skinType: skinType
+            skinType: skinType,
+            skippedSupplementDays: skippedSupplementDays
         )
 
         guard !events.isEmpty else {
@@ -67,6 +70,7 @@ public struct DailyUpdateService {
     ///   - sunSessions: All completed sun sessions.
     ///   - homeLocation: Optional. User's home location.
     ///   - skinType: Optional. User's skin type.
+    ///   - skippedSupplementDays: Days the user reported not taking their dose.
     /// - Returns: The new estimate based on the lab anchor.
     public static func applyLabResult(
         testResult: VitaminDTestResult,
@@ -74,7 +78,8 @@ public struct DailyUpdateService {
         supplementPlans: [SupplementPlan],
         sunSessions: [SunExposureSession],
         homeLocation: HomeLocation? = nil,
-        skinType: FitzpatrickSkinType? = nil
+        skinType: FitzpatrickSkinType? = nil,
+        skippedSupplementDays: Set<CivilDay> = []
     ) -> (newEstimate: VitaminDStateEstimate, events: [DailyUpdateEvent]) {
         let labLevelNgML = testResult.valueInNgPerML
 
@@ -102,7 +107,8 @@ public struct DailyUpdateService {
             supplementPlans: supplementPlans,
             sunSessions: sunSessions,
             homeLocation: homeLocation,
-            skinType: skinType
+            skinType: skinType,
+            skippedSupplementDays: skippedSupplementDays
         )
 
         let confidence: ConfidenceLevel = events.count <= 14 ? .high : .moderate

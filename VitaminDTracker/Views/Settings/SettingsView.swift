@@ -129,7 +129,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Your health records stay on this device. Sun Session sends location coordinates to Apple Weather for UV readings. Deleting your data also clears local usage counts and dates and returns you to onboarding.")
+                    Text("Your health records stay on this device. Sun Session and adding past time outside send location coordinates to Apple Weather for UV readings. Deleting your data also clears local usage counts and dates and returns you to onboarding.")
                         .font(.system(size: 12))
                 }
             }

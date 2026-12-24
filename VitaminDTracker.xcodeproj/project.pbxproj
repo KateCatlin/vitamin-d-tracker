@@ -30,6 +30,9 @@
 		A3507E0781838B25F14046BD /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22F19B1C37FD55985A5904E2 /* DesignSystem.swift */; };
 		D7AE0FCC46103B7B31D1CAF6 /* VitaminDTrackerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A6146A6C909A74E1B599066 /* VitaminDTrackerApp.swift */; };
 		DF4928EDDE471CC74FC7E12B /* DisclaimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCA0896A95870BC8DEE0F5D7 /* DisclaimerView.swift */; };
+		C1A0DE00000000000000B0A1 /* HistoryEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE00000000000000F0A1 /* HistoryEditor.swift */; };
+		C1A0DE00000000000000B0A2 /* HistoryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE00000000000000F0A2 /* HistoryViewModel.swift */; };
+		C1A0DE00000000000000B0A3 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE00000000000000F0A3 /* HistoryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -57,6 +60,9 @@
 		F24CE7478146EDCF591392B6 /* vitamin-d-tracker */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "vitamin-d-tracker"; path = .; sourceTree = SOURCE_ROOT; };
 		F4851ED0C64D0C20135F1064 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		F63C5DEBD56205F50FEFDDC2 /* OnboardingViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingViewModel.swift; sourceTree = "<group>"; };
+		C1A0DE00000000000000F0A1 /* HistoryEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryEditor.swift; sourceTree = "<group>"; };
+		C1A0DE00000000000000F0A2 /* HistoryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViewModel.swift; sourceTree = "<group>"; };
+		C1A0DE00000000000000F0A3 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -116,6 +122,7 @@
 			isa = PBXGroup;
 			children = (
 				41E4448BA60E44B944CDCF63 /* DashboardViewModel.swift */,
+				C1A0DE00000000000000F0A2 /* HistoryViewModel.swift */,
 				F63C5DEBD56205F50FEFDDC2 /* OnboardingViewModel.swift */,
 				4B5F934A6072BF718352D68C /* SettingsViewModel.swift */,
 				D672EDC24C6B4142258D72AB /* SunSessionViewModel.swift */,
@@ -189,6 +196,7 @@
 				F4851ED0C64D0C20135F1064 /* ContentView.swift */,
 				4D130E3D2DE8F3DD6EF67F62 /* Components */,
 				2DE8575A807AC5990408016D /* Dashboard */,
+				C1A0DE00000000000000D0A3 /* History */,
 				D844A609F5E67E350F0DC811 /* Onboarding */,
 				76C390B8D5405F4EA98E06FD /* Settings */,
 				3E893C1502D8E1AD01053456 /* SunSession */,
@@ -199,6 +207,7 @@
 		FBB0AB0876E001363B2CC313 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				C1A0DE00000000000000F0A1 /* HistoryEditor.swift */,
 				5E58A1B8674CAAD921FD2E4B /* UVIndexProvider.swift */,
 			);
 			path = Services;
@@ -211,6 +220,14 @@
 				B75ABADF23932DA1545AE412 /* VitaminDTracker */,
 				81449A7A5F1DA7A288FEADAA /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		C1A0DE00000000000000D0A3 /* History */ = {
+			isa = PBXGroup;
+			children = (
+				C1A0DE00000000000000F0A3 /* HistoryView.swift */,
+			);
+			path = History;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -298,6 +315,9 @@
 				4F59A6D7373289DE4A2E9F00 /* OnboardingViewModel.swift in Sources */,
 				1349B12525CE4EAD5C9261CE /* PersistenceManager.swift in Sources */,
 				4B6596C84ECDF4F95229DBF3 /* SettingsView.swift in Sources */,
+				C1A0DE00000000000000B0A1 /* HistoryEditor.swift in Sources */,
+				C1A0DE00000000000000B0A2 /* HistoryViewModel.swift in Sources */,
+				C1A0DE00000000000000B0A3 /* HistoryView.swift in Sources */,
 				07FF17ADFE79B443903938F7 /* SettingsViewModel.swift in Sources */,
 				52411D95171D9E8C76D626B4 /* SunSessionView.swift in Sources */,
 				3A8E8A47E40B64B47026A398 /* SunSessionViewModel.swift in Sources */,
