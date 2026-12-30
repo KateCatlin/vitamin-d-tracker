@@ -26,10 +26,10 @@ struct HistoryView: View {
                                 viewModel.beginEditingDose(on: day)
                             } label: {
                                 Label {
-                                    Text("Took \(dose)")
+                                    Text("\(day.supplementTaken ? "Took" : "Missed") \(dose)")
                                         .foregroundColor(.textPrimary)
-                                    if day.customDoseIU != nil {
-                                        Text("Edited")
+                                    if let note = day.supplementNote {
+                                        Text(note)
                                             .font(.caption)
                                             .foregroundColor(.textSecondary)
                                     }
@@ -126,6 +126,11 @@ private struct EditDoseView: View {
                         Text("IU")
                             .foregroundColor(.textSecondary)
                     }
+                    Picker("Type", selection: $viewModel.newDoseType) {
+                        Text("D3").tag(VitaminDType.d3)
+                        Text("D2").tag(VitaminDType.d2)
+                    }
+                    .pickerStyle(.segmented)
                 } header: {
                     Text(day.date, format: .dateTime.weekday(.wide).month().day())
                 } footer: {
@@ -139,7 +144,7 @@ private struct EditDoseView: View {
                         .foregroundColor(.warningRed)
                 }
 
-                if day.customDoseIU != nil {
+                if day.customDose != nil {
                     Button("Use Usual Dose") { viewModel.useUsualDose() }
                 }
             }

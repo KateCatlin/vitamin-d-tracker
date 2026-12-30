@@ -31,7 +31,7 @@ public struct DailyUpdateService {
         homeLocation: HomeLocation? = nil,
         skinType: FitzpatrickSkinType? = nil,
         skippedSupplementDays: Set<CivilDay> = [],
-        customSupplementDoses: [CivilDay: Double] = [:]
+        customSupplementDoses: [CivilDay: SupplementDayDose] = [:]
     ) -> (newEstimate: VitaminDStateEstimate, events: [DailyUpdateEvent]) {
         let (level, events) = VitaminDModel.computeCurrentLevel(
             anchorLevel: lastEstimate.estimatedLevel,
@@ -84,7 +84,7 @@ public struct DailyUpdateService {
         homeLocation: HomeLocation? = nil,
         skinType: FitzpatrickSkinType? = nil,
         skippedSupplementDays: Set<CivilDay> = [],
-        customSupplementDoses: [CivilDay: Double] = [:]
+        customSupplementDoses: [CivilDay: SupplementDayDose] = [:]
     ) -> (newEstimate: VitaminDStateEstimate, events: [DailyUpdateEvent]) {
         let labLevelNgML = testResult.valueInNgPerML
 

@@ -14,7 +14,7 @@ A native iPhone app that helps you estimate your current vitamin D level over ti
 - **Dashboard** — Current estimated vitamin D level with source badge (Lab / Estimated), confidence indicator, baseline level, and supplement summary
 - **Sun session tracking** — Live timer with estimated vitamin D production adjusted for skin type, UV risk indicator, and skin-type-aware overexposure alerts
 - **History** — Add time outside after the fact, mark days you did not take your supplement, and change the dose for a single day
-- **Claude** — Optionally add sun sessions by telling Claude about them. This is a private test for now
+- **Claude** — Optionally add sun sessions and update your supplement by telling Claude. This is a private test for now
 - **Settings** — Update Fitzpatrick skin type, enter new lab results, change supplement dose/type, and view model assumptions
 - **Daily catch-up** — Recalculate missed days when the dashboard loads or refreshes
 - **Beautiful design** — Light, bright, minimal UI with soft cards, rounded corners, and a sunlight-inspired yellow & sky-blue palette
@@ -114,7 +114,7 @@ vitamin-d-tracker/
 
 ### Related repo
 
-[**sunlevel-connect**](https://github.com/KateCatlin/sunlevel-connect) is the online service behind **Connect to Claude**. Claude sends it a sun session, and the app collects it through [ClaudeConnection](VitaminDTracker/Services/ClaudeConnection.swift). That repo is private during the test, so the link only works for collaborators. The app works fully without it. The [privacy policy](PRIVACY.md) covers what the service holds.
+[**sunlevel-connect**](https://github.com/KateCatlin/sunlevel-connect) is the online service behind **Connect to Claude**. Claude sends it a sun session or supplement change, and the app collects it through [ClaudeConnection](VitaminDTracker/Services/ClaudeConnection.swift). That repo is private during the test, so the link only works for collaborators. The app works fully without it. The [privacy policy](PRIVACY.md) covers what the service holds.
 
 ## Getting Started
 
@@ -167,7 +167,7 @@ The [dashboard](VitaminDTracker/Views/Dashboard/DashboardView.swift) checks for 
 
 ## Correcting past days
 
-**Edit Past Days** on the dashboard covers the last 14 days. A past session uses recorded hourly UV from Apple Weather, or the clear-sky model with the cloud slider when that is unavailable. A session can be in any listed city, with its time on that city’s clock. Weather UV comes as whole numbers, so a daytime reading of 0 uses the clear-sky value, up to 0.25. Overlapping sessions are rejected so sunlight is not counted twice. A dose edited for one day is that day’s total, of the same type as the plan. After a change, [HistoryReplay](Sources/VitaminDTrackerCore/Services/HistoryReplay.swift) reruns the recorded days since the last lab result or onboarding, keeping the dose and background recorded for each day.
+**Edit Past Days** on the dashboard covers the last 14 days. A past session uses recorded hourly UV from Apple Weather, or the clear-sky model with the cloud slider when that is unavailable. A session can be in any listed city, with its time on that city’s clock. Weather UV comes as whole numbers, so a daytime reading of 0 uses the clear-sky value, up to 0.25. Overlapping sessions are rejected so sunlight is not counted twice. A dose edited for one day is that day’s total, and can be a different type than the plan. Changing the plan from a past day also corrects the days since. After a change, [HistoryReplay](Sources/VitaminDTrackerCore/Services/HistoryReplay.swift) reruns the recorded days since the last lab result or onboarding, keeping the dose and background recorded for each day.
 
 ## Analytics
 

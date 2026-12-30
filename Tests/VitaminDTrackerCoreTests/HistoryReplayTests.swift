@@ -60,7 +60,7 @@ final class HistoryReplayTests: XCTestCase {
 
     func testOneDayDoseAddsOnlyTheExtraAmount() {
         let before = catchUp()
-        let doses = [CivilDay(midday): 5000.0]
+        let doses = [CivilDay(midday): SupplementDayDose(doseIU: 5000)]
         let late = HistoryReplay.replay(estimate: before.newEstimate, events: before.events, sunSessions: [],
                                         skippedSupplementDays: [], customSupplementDoses: doses)
         let extra = ModelingAssumptions.dailySupplementRise(doseIU: 3000, vitaminDType: .d3)
@@ -82,7 +82,7 @@ final class HistoryReplayTests: XCTestCase {
 
     func testOneDayDoseIsKeptWhenALabResultReplaysTheDay() {
         let lab = VitaminDTestResult(value: 30, unit: .ngPerML, testDate: anchor.date)
-        let doses = [CivilDay(midday): 5000.0]
+        let doses = [CivilDay(midday): SupplementDayDose(doseIU: 5000)]
         let result = DailyUpdateService.applyLabResult(
             testResult: lab, currentDate: now, supplementPlans: plans, sunSessions: [],
             homeLocation: phoenix, skinType: .typeII, customSupplementDoses: doses)
@@ -94,12 +94,12 @@ final class HistoryReplayTests: XCTestCase {
         let day = CivilDay(midday)
         let before = catchUp()
         let skipped = HistoryReplay.replay(estimate: before.newEstimate, events: before.events, sunSessions: [],
-                                           skippedSupplementDays: [day], customSupplementDoses: [day: 5000])
+                                           skippedSupplementDays: [day], customSupplementDoses: [day: .init(doseIU: 5000)])
         XCTAssertEqual(skipped.events.first { CivilDay($0.date) == day }?.supplementGain, 0)
 
         let noPlan = DailyUpdateService.catchUp(
             lastEstimate: anchor, currentDate: now, supplementPlans: [], sunSessions: [],
-            homeLocation: phoenix, skinType: .typeII, customSupplementDoses: [day: 5000])
+            homeLocation: phoenix, skinType: .typeII, customSupplementDoses: [day: .init(doseIU: 5000)])
         XCTAssertTrue(noPlan.events.allSatisfy { $0.supplementGain == 0 })
     }
 

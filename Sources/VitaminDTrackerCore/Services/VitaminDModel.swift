@@ -145,7 +145,7 @@ public struct VitaminDModel {
         homeLocation: HomeLocation? = nil,
         skinType: FitzpatrickSkinType? = nil,
         skippedSupplementDays: Set<CivilDay> = [],
-        customSupplementDoses: [CivilDay: Double] = [:]
+        customSupplementDoses: [CivilDay: SupplementDayDose] = [:]
     ) -> (estimatedLevel: Double, events: [DailyUpdateEvent]) {
         let calendar = Calendar(identifier: .gregorian)
         let startOfAnchor = calendar.startOfDay(for: anchorDate)

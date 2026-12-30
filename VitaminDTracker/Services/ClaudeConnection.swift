@@ -6,7 +6,7 @@ import VitaminDTrackerCore
 import Combine
 #endif
 
-/// Picks up sun sessions the user told Claude about.
+/// Picks up sun sessions and supplement changes the user told Claude about.
 ///
 /// Claude sends them to the Sunlevel Connect service, which holds each one until
 /// this phone confirms it. Nothing goes the other way: the service is never told
@@ -181,11 +181,10 @@ final class ClaudeConnection: ObservableObject {
         guard let token: String = keychain.load(forKey: Keys.token),
               let home = persistence.userProfile.homeLocation else { return }
 
-        struct Reply: Decodable { let sessions: [ReceivedSession] }
-        let sessions: [ReceivedSession]
+        struct Reply: Decodable { let sessions: [ReceivedSession]; let supplements: [ReceivedSupplementChange] }
+        let inbox: Reply
         do {
-            let data = try await send("GET", "v1/sessions", token: token)
-            sessions = try JSONDecoder().decode(Reply.self, from: data).sessions
+            inbox = try JSONDecoder().decode(Reply.self, from: try await send("GET", "v1/inbox", token: token))
         } catch ServiceError.status(401) {
             // Another phone connected, or the account was deleted.
             guard isCurrent(token) else { return }
@@ -197,7 +196,17 @@ final class ClaudeConnection: ObservableObject {
         }
 
         var confirmed: [UUID] = []
-        for session in sessions {
+        // In the order they were made, since a later one can correct an earlier one.
+        for change in inbox.supplements {
+            var handled: Set<UUID> = keychain.load(forKey: Keys.handled) ?? []
+            if !handled.contains(change.id) {
+                guard apply(change) else { continue }
+                handled.insert(change.id)
+                keychain.save(handled, forKey: Keys.handled)
+            }
+            confirmed.append(change.id)
+        }
+        for session in inbox.sessions {
             // Remembering these keeps a session the user undid from coming back
             // when the confirmation below didn't get through.
             var handled: Set<UUID> = keychain.load(forKey: Keys.handled) ?? []
@@ -212,10 +221,37 @@ final class ClaudeConnection: ObservableObject {
 
         struct Body: Encodable { let ids: [String] }
         let ids = confirmed.map { $0.uuidString.lowercased() }
-        if (try? await send("POST", "v1/sessions/received", token: token, body: Body(ids: ids))) != nil,
+        if (try? await send("POST", "v1/inbox/received", token: token, body: Body(ids: ids))) != nil,
            isCurrent(token) {
             keychain.delete(key: Keys.handled)
         }
+    }
+
+    /// - Returns: False to leave the change with the service for later.
+    private func apply(_ change: ReceivedSupplementChange) -> Bool {
+        do {
+            let day = try change.day()
+            switch change.kind {
+            case .plan:
+                editor.changeSupplementPlan(doseIU: change.doseIU ?? 0, type: change.type ?? .d3, from: day)
+            case .day:
+                guard let plan = editor.usualPlans(on: [day])[day] else {
+                    report("Your supplement for \(change.date) wasn't changed, because you had no regular dose that day.")
+                    return true
+                }
+                let dose = change.doseIU.flatMap {
+                    SupplementDayDose(doseIU: $0, vitaminDType: change.type).differing(from: plan)
+                }
+                editor.setSupplement(taken: change.taken, dose: dose, on: day, byClaude: true)
+            }
+        } catch ReceivedSupplementChange.Problem.notYet {
+            return false
+        } catch ReceivedSupplementChange.Problem.tooOld {
+            report("Your supplement for \(change.date) wasn't changed. It was more than \(ReceivedSession.daysAllowed) days ago.")
+        } catch {
+            report("A supplement change from Claude couldn't be read. You can make it in Edit Past Days.")
+        }
+        return true
     }
 
     /// - Returns: False to leave the session with the service for later.
