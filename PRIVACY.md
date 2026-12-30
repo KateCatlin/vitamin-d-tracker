@@ -1,6 +1,6 @@
 # Vitamin D Tracker Privacy Policy
 
-Effective December 22, 2026
+Effective December 30, 2026
 
 Kate Catlin develops Vitamin D Tracker. You can use the app without an account. The app calculates vitamin D estimates on your device. Unless you connect Claude, as described below, it does not send your health records to the developer. It does not sell personal information, show ads, or track you across apps or websites.
 
