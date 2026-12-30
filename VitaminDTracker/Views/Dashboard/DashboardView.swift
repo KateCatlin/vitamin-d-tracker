@@ -4,12 +4,13 @@ import VitaminDTrackerCore
 /// Main dashboard screen showing the user's estimated vitamin D level.
 struct DashboardView: View {
     @StateObject private var viewModel = DashboardViewModel()
+    @ObservedObject private var claude = ClaudeConnection.shared
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    ClaudeNoticeCard()
+                    ClaudeProblemCard()
                         .padding(.horizontal, 20)
 
                     // Main level card
@@ -41,6 +42,7 @@ struct DashboardView: View {
                 }
                 .padding(.vertical, 16)
             }
+            .animation(.default, value: claude.problems)
             .background(Color.white)
             .navigationTitle("Dashboard")
             .navigationBarTitleDisplayMode(.large)

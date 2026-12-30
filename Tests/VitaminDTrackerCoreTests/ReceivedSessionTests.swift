@@ -82,4 +82,15 @@ final class ReceivedSessionTests: XCTestCase {
         let moved = try JSONDecoder().decode(HomeLocation.self, from: JSONEncoder().encode(location.onItsOwnClock))
         XCTAssertEqual(moved.timeZoneIdentifier, "Pacific/Honolulu")
     }
+
+    func testSessionsSavedBeforeTheClaudeLabelStillLoad() throws {
+        let home = HomeLocation(cityName: "Seattle", latitude: 47.6, longitude: -122.3)
+        var session = SunExposureSession(location: home, startTime: date(12, 28, 13), isCompleted: true)
+        let saved = try JSONEncoder().encode(session)
+        XCTAssertFalse(String(decoding: saved, as: UTF8.self).contains("addedByClaude"))
+        XCTAssertNil(try JSONDecoder().decode(SunExposureSession.self, from: saved).addedByClaude)
+        // Rescoring a day, which happens on every change, must keep the label.
+        session.addedByClaude = true
+        XCTAssertEqual(SolarDoseModel.recalculate([session], through: date(12, 29, 15)).first?.addedByClaude, true)
+    }
 }

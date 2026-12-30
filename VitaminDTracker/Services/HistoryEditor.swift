@@ -25,7 +25,8 @@ final class HistoryEditor {
         startTime: Date,
         duration: TimeInterval,
         skinExposureFraction: Double,
-        cloudCoverFraction: Double
+        cloudCoverFraction: Double,
+        addedByClaude: Bool = false
     ) async throws -> SunExposureSession {
         if let saved = persistence.sunSessions.first(where: { $0.id == id }) { return saved }
 
@@ -49,7 +50,8 @@ final class HistoryEditor {
         let hourlyUV = await UVIndexProvider.shared.hourlyUVIndex(
             for: location, from: startTime, to: startTime.addingTimeInterval(duration))
         if let saved = persistence.sunSessions.first(where: { $0.id == id }) { return saved }
-        let session = try makeSession(hourlyUV)
+        var session = try makeSession(hourlyUV)
+        if addedByClaude { session.addedByClaude = true }
 
         catchUpIfNeeded()
         saveSessions(persistence.sunSessions + [session])

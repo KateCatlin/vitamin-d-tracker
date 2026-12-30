@@ -56,8 +56,13 @@ struct MainTabView: View {
         .tint(.sunOrange)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
-            // Not tied to this view's task, so leaving the app doesn't cut a save short.
-            Task { await ClaudeConnection.shared.pickUp() }
+            // Keep checking while the app is open, so a session shows up moments
+            // after the user tells Claude about it.
+            while !Task.isCancelled {
+                // In a task of its own, so leaving the app doesn't cut a save short.
+                await Task { await ClaudeConnection.shared.pickUp() }.value
+                try? await Task.sleep(for: ClaudeConnection.checkInterval)
+            }
         }
     }
 }

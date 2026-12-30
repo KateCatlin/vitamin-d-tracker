@@ -16,17 +16,6 @@ final class ClaudeConnection: ObservableObject {
 
     static let shared = ClaudeConnection()
 
-    /// What the last pickups did, shown on the dashboard until dismissed.
-    struct Notice: Codable, Equatable {
-        struct Added: Codable, Equatable, Identifiable {
-            let id: UUID
-            let text: String
-        }
-        var added: [Added] = []
-        var problems: [String] = []
-        var isEmpty: Bool { added.isEmpty && problems.isEmpty }
-    }
-
     /// The feature is hidden when this is nil.
     private static let deployedURL = URL(string: "https://sunlevel-connect.sunlevel-connect.workers.dev")
 
@@ -42,7 +31,8 @@ final class ClaudeConnection: ObservableObject {
 
     @Published private(set) var isConnected: Bool
     @Published private(set) var isWorking = false
-    @Published private(set) var notice: Notice?
+    /// Sessions that couldn't be added, shown on the dashboard until dismissed.
+    @Published private(set) var problems: [String] = []
     @Published var errorMessage: String?
 
     // Sun sessions live in the Keychain, so what describes them does too.
@@ -52,7 +42,7 @@ final class ClaudeConnection: ObservableObject {
         static let tokenToDelete = "claudeConnection.tokenToDelete"
         /// Sessions dealt with here but not yet confirmed to the service.
         static let handled = "claudeConnection.handled"
-        static let notice = "claudeConnection.notice"
+        static let problems = "claudeConnection.problems"
     }
 
     private let keychain: KeychainStorage
@@ -71,7 +61,22 @@ final class ClaudeConnection: ObservableObject {
         }
         #endif
         isConnected = Self.serviceURL != nil && keychain.contains(key: Keys.token)
-        notice = keychain.load(forKey: Keys.notice)
+        problems = keychain.load(forKey: Keys.problems) ?? []
+        labelEarlierSessions()
+    }
+
+    /// The first test builds listed sessions on a card instead of labeling them.
+    private func labelEarlierSessions() {
+        struct Card: Codable { struct Added: Codable { let id: UUID }; let added: [Added] }
+        let key = "claudeConnection.notice"
+        guard let card: Card = keychain.load(forKey: key) else { return }
+        let ids = Set(card.added.map(\.id))
+        persistence.sunSessions = persistence.sunSessions.map { session in
+            var session = session
+            if ids.contains(session.id) { session.addedByClaude = true }
+            return session
+        }
+        keychain.delete(key: key)
     }
 
     // MARK: - Connecting
@@ -156,14 +161,17 @@ final class ClaudeConnection: ObservableObject {
     }
 
     private func forgetLocally() {
-        for key in [Keys.token, Keys.handled, Keys.notice] { keychain.delete(key: key) }
+        for key in [Keys.token, Keys.handled, Keys.problems] { keychain.delete(key: key) }
         isConnected = false
-        notice = nil
+        problems = []
     }
 
     // MARK: - Picking up sessions
 
-    /// Called whenever the app becomes active. Quiet when offline: the sessions
+    /// How often to look for new sessions while the app is open.
+    static let checkInterval: Duration = .seconds(5)
+
+    /// Called when the app becomes active and while it stays open. Quiet when offline: the sessions
     /// stay with the service for the next try.
     func pickUp() async {
         guard Self.serviceURL != nil, !isPickingUp else { return }
@@ -182,7 +190,7 @@ final class ClaudeConnection: ObservableObject {
             // Another phone connected, or the account was deleted.
             guard isCurrent(token) else { return }
             forgetLocally()
-            report { $0.problems.append("Claude is no longer connected. You can reconnect in Settings.") }
+            report("Claude is no longer connected. You can reconnect in Settings.")
             return
         } catch {
             return
@@ -226,9 +234,10 @@ final class ClaudeConnection: ObservableObject {
                     id: session.id, location: location, startTime: start,
                     duration: Double(session.minutes) * 60,
                     skinExposureFraction: Double(session.skinPercent) / 100,
-                    cloudCoverFraction: Double(session.cloudPercent) / 100)
+                    cloudCoverFraction: Double(session.cloudPercent) / 100,
+                    addedByClaude: true)
             } catch PastSunSession.ValidationError.overlapsExistingSession {
-                report { $0.problems.append("\(label) wasn't added. You already have a session during that time.") }
+                report("\(label) wasn't added. You already have a session during that time.")
                 return true
             }
             // Delete All Data or a disconnect may have happened during the weather lookup.
@@ -236,13 +245,12 @@ final class ClaudeConnection: ObservableObject {
                 editor.deleteSession(id: session.id)
                 return false
             }
-            report { $0.added.append(.init(id: session.id, text: label)) }
         } catch ReceivedSession.Problem.notFinished {
             return false
         } catch ReceivedSession.Problem.tooOld {
-            report { $0.problems.append("\(details) wasn't added. It was more than \(ReceivedSession.daysAllowed) days ago.") }
+            report("\(details) wasn't added. It was more than \(ReceivedSession.daysAllowed) days ago.")
         } catch {
-            report { $0.problems.append("A session from Claude couldn't be read. You can add it in Edit Past Days.") }
+            report("A session from Claude couldn't be read. You can add it in Edit Past Days.")
         }
         return true
     }
@@ -251,24 +259,16 @@ final class ClaudeConnection: ObservableObject {
         keychain.load(forKey: Keys.token) == token
     }
 
-    // MARK: - Notice
+    // MARK: - Problems
 
-    private func report(_ change: (inout Notice) -> Void) {
-        var updated = notice ?? Notice()
-        change(&updated)
-        notice = updated
-        keychain.save(updated, forKey: Keys.notice)
+    private func report(_ problem: String) {
+        problems.append(problem)
+        keychain.save(problems, forKey: Keys.problems)
     }
 
-    func dismissNotice() {
-        notice = nil
-        keychain.delete(key: Keys.notice)
-    }
-
-    func undo(_ added: Notice.Added) {
-        editor.deleteSession(id: added.id)
-        report { $0.added.removeAll { $0.id == added.id } }
-        if notice?.isEmpty == true { dismissNotice() }
+    func dismissProblems() {
+        problems = []
+        keychain.delete(key: Keys.problems)
     }
 
     // MARK: - Requests

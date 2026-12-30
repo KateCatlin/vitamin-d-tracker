@@ -28,7 +28,7 @@ struct ClaudeConnectionView: View {
 
     @ViewBuilder private var connectSections: some View {
         Section {
-            Text("Tell Claude something like “I was at the beach from 1 to 1:30 yesterday”, and the session is here the next time you open Sunlevel.")
+            Text("Tell Claude something like “I was at the beach from 1 to 1:30 yesterday”, and the session shows up here within seconds, or the next time you open Sunlevel.")
         }
         Section {
             SignInWithAppleButton(.continue) { request in
@@ -93,36 +93,25 @@ private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
     }
 }
 
-/// Shown on the dashboard after sessions arrive.
-struct ClaudeNoticeCard: View {
+/// Shown on the dashboard only when something Claude sent couldn't be added.
+struct ClaudeProblemCard: View {
     @ObservedObject private var connection = ClaudeConnection.shared
 
     var body: some View {
-        if let notice = connection.notice {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text(notice.added.isEmpty ? "From Claude" : "Added by Claude").sectionHeading()
-                    Spacer()
-                    Button { connection.dismissNotice() } label: {
-                        Image(systemName: "xmark")
-                            .foregroundStyle(Color.textSecondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Dismiss")
+        if !connection.problems.isEmpty {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(connection.problems.enumerated()), id: \.offset) { Text($0.element).bodyText() }
                 }
-                ForEach(notice.added) { added in
-                    HStack {
-                        Text(added.text).bodyText()
-                        Spacer()
-                        Button("Undo") { connection.undo(added) }
-                            .foregroundColor(.sunOrange)
-                            .accessibilityLabel("Undo \(added.text)")
-                    }
+                Spacer()
+                Button { connection.dismissProblems() } label: {
+                    Image(systemName: "xmark")
+                        .foregroundStyle(Color.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-                ForEach(Array(notice.problems.enumerated()), id: \.offset) { Text($0.element).bodyText() }
+                .accessibilityLabel("Dismiss")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .softCard()
         }
     }

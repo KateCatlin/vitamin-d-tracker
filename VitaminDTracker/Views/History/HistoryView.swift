@@ -60,7 +60,9 @@ struct HistoryView: View {
                                     Text("\(session.startTime, style: .time), \(minutes) min")
                                 } else {
                                     Text("\(session.startTime.formatted(Date.FormatStyle(time: .shortened, timeZone: session.location.timeZone))), \(minutes) min")
-                                    Text(session.location.cityName)
+                                }
+                                if let note = placeNote(session) {
+                                    Text(note)
                                         .font(.caption)
                                         .foregroundColor(.textSecondary)
                                 }
@@ -96,6 +98,12 @@ struct HistoryView: View {
             EditDoseView(viewModel: viewModel, day: day)
         }
     }
+}
+
+/// The city when it isn't the saved one, and where the session came from.
+private func placeNote(_ session: SunExposureSession) -> String? {
+    if session.addedByClaude == true { return "\(session.location.cityName) - added by Claude" }
+    return session.location.timeZoneIdentifier == nil ? nil : session.location.cityName
 }
 
 private struct EditDoseView: View {
