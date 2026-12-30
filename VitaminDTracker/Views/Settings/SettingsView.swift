@@ -67,6 +67,18 @@ struct SettingsView: View {
                     Text("Changes apply from today forward. Historical estimates are not recalculated.")
                 }
 
+                if ClaudeConnection.serviceURL != nil {
+                    Section {
+                        NavigationLink {
+                            ClaudeConnectionView()
+                        } label: {
+                            Label("Connect to Claude", systemImage: "bubble.left.and.text.bubble.right.fill")
+                        }
+                    } footer: {
+                        Text("Add sun sessions by telling Claude about them.")
+                    }
+                }
+
                 // Model section
                 Section {
                     Button {
@@ -129,7 +141,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Your health records stay on this device. Sun Session and adding past time outside send location coordinates to Apple Weather for UV readings. Deleting your data also clears local usage counts and dates and returns you to onboarding.")
+                    Text("Your health records stay on this device, except sun sessions you send through Claude if you connect it. Sun Session and adding past time outside send location coordinates to Apple Weather for UV readings. Deleting your data also clears local usage counts and dates and returns you to onboarding.")
                         .font(.system(size: 12))
                 }
             }

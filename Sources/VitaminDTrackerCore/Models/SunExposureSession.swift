@@ -23,6 +23,8 @@ public struct SunExposureSession: Codable, Identifiable, Equatable, Sendable {
     public var isCompleted: Bool
     /// Absent on legacy sessions, whose recorded gains must not be reinterpreted.
     public var calculation: SunExposureCalculation?
+    /// True when the user told Claude about it. Nil on every other session.
+    public var addedByClaude: Bool?
 
     public init(
         id: UUID = UUID(),
@@ -34,7 +36,8 @@ public struct SunExposureSession: Codable, Identifiable, Equatable, Sendable {
         estimatedUVIndex: Double = 0.0,
         estimatedVitaminDGain: Double = 0.0,
         isCompleted: Bool = false,
-        calculation: SunExposureCalculation? = nil
+        calculation: SunExposureCalculation? = nil,
+        addedByClaude: Bool? = nil
     ) {
         self.id = id
         self.location = location
@@ -46,6 +49,7 @@ public struct SunExposureSession: Codable, Identifiable, Equatable, Sendable {
         self.estimatedVitaminDGain = estimatedVitaminDGain
         self.isCompleted = isCompleted
         self.calculation = calculation
+        self.addedByClaude = addedByClaude
     }
 
     /// Duration of the session in seconds.

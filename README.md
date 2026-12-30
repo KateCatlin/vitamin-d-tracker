@@ -162,7 +162,7 @@ The [dashboard](VitaminDTracker/Views/Dashboard/DashboardView.swift) checks for 
 
 ## Correcting past days
 
-**Edit Past Days** on the dashboard covers the last 14 days. A past session uses recorded hourly UV from Apple Weather, or the clear-sky model with the cloud slider when that is unavailable. Overlapping sessions are rejected so sunlight is not counted twice. A dose edited for one day is that day’s total, of the same type as the plan. After a change, [HistoryReplay](Sources/VitaminDTrackerCore/Services/HistoryReplay.swift) reruns the recorded days since the last lab result or onboarding, keeping the dose and background recorded for each day.
+**Edit Past Days** on the dashboard covers the last 14 days. A past session uses recorded hourly UV from Apple Weather, or the clear-sky model with the cloud slider when that is unavailable. A session can be in any listed city, with its time on that city’s clock. Weather UV comes as whole numbers, so a daytime reading of 0 uses the clear-sky value, up to 0.25. Overlapping sessions are rejected so sunlight is not counted twice. A dose edited for one day is that day’s total, of the same type as the plan. After a change, [HistoryReplay](Sources/VitaminDTrackerCore/Services/HistoryReplay.swift) reruns the recorded days since the last lab result or onboarding, keeping the dose and background recorded for each day.
 
 ## Analytics
 

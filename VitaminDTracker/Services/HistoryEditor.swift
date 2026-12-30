@@ -25,7 +25,8 @@ final class HistoryEditor {
         startTime: Date,
         duration: TimeInterval,
         skinExposureFraction: Double,
-        cloudCoverFraction: Double
+        cloudCoverFraction: Double,
+        addedByClaude: Bool = false
     ) async throws -> SunExposureSession {
         if let saved = persistence.sunSessions.first(where: { $0.id == id }) { return saved }
 
@@ -49,7 +50,8 @@ final class HistoryEditor {
         let hourlyUV = await UVIndexProvider.shared.hourlyUVIndex(
             for: location, from: startTime, to: startTime.addingTimeInterval(duration))
         if let saved = persistence.sunSessions.first(where: { $0.id == id }) { return saved }
-        let session = try makeSession(hourlyUV)
+        var session = try makeSession(hourlyUV)
+        if addedByClaude { session.addedByClaude = true }
 
         catchUpIfNeeded()
         saveSessions(persistence.sunSessions + [session])
@@ -136,5 +138,12 @@ final class HistoryEditor {
         )
         persistence.currentEstimate = result.estimate
         persistence.dailyEvents = result.events
+        NotificationCenter.default.post(name: .historyDidChange, object: nil)
     }
+}
+
+extension Notification.Name {
+    /// Posted after a past day changes. Sessions from Claude can arrive while any
+    /// screen is showing, so that screen gets no `onAppear` to reload on.
+    static let historyDidChange = Notification.Name("VitaminDTracker.historyDidChange")
 }

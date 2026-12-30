@@ -126,11 +126,7 @@ class SunSessionViewModel: ObservableObject {
     }
 
     var gainIUFormatted: String {
-        let iu = estimatedGainIU
-        if iu >= 1000 {
-            return String(format: "+%.0f IU", iu)
-        }
-        return String(format: "+%.0f IU", iu)
+        UnitConversion.formattedIUGain(estimatedGainIU)
     }
 
     var uvRiskLevel: UVRiskLevel {
