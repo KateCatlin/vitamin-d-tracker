@@ -34,6 +34,8 @@ struct ContentView: View {
 
 /// Main tab-based navigation after onboarding.
 struct MainTabView: View {
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
         TabView {
             DashboardView()
@@ -52,6 +54,11 @@ struct MainTabView: View {
                 }
         }
         .tint(.sunOrange)
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            // Not tied to this view's task, so leaving the app doesn't cut a save short.
+            Task { await ClaudeConnection.shared.pickUp() }
+        }
     }
 }
 

@@ -78,6 +78,9 @@ struct HistoryView: View {
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { viewModel.loadData() }
+        .onReceive(NotificationCenter.default.publisher(for: .historyDidChange)) { _ in
+            viewModel.loadData()
+        }
         .sheet(isPresented: $viewModel.showAddSession) {
             AddPastSessionView(viewModel: viewModel)
         }

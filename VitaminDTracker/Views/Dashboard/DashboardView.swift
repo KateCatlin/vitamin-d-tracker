@@ -9,6 +9,9 @@ struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
+                    ClaudeNoticeCard()
+                        .padding(.horizontal, 20)
+
                     // Main level card
                     VitaminDLevelCard(viewModel: viewModel)
 
@@ -45,7 +48,11 @@ struct DashboardView: View {
                 viewModel.loadData()
                 AnalyticsService.shared.log(.appOpen)
             }
+            .onReceive(NotificationCenter.default.publisher(for: .historyDidChange)) { _ in
+                viewModel.loadData()
+            }
             .refreshable {
+                await ClaudeConnection.shared.pickUp()
                 viewModel.loadData()
             }
         }

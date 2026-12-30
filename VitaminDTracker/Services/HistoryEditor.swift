@@ -136,5 +136,12 @@ final class HistoryEditor {
         )
         persistence.currentEstimate = result.estimate
         persistence.dailyEvents = result.events
+        NotificationCenter.default.post(name: .historyDidChange, object: nil)
     }
+}
+
+extension Notification.Name {
+    /// Posted after a past day changes. Sessions from Claude can arrive while any
+    /// screen is showing, so that screen gets no `onAppear` to reload on.
+    static let historyDidChange = Notification.Name("VitaminDTracker.historyDidChange")
 }

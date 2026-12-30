@@ -143,6 +143,7 @@ class SettingsViewModel: ObservableObject {
     /// `hasCompletedOnboarding` flag without needing a shared store.
     func deleteAllData() {
         persistence.resetAll()
+        ClaudeConnection.shared.deleteAll()
         // Reset local published state so the Settings UI doesn't show
         // stale values during the dismiss animation.
         userProfile = UserProfile()

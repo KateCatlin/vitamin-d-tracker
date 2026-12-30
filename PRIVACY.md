@@ -2,7 +2,7 @@
 
 Effective December 22, 2026
 
-Kate Catlin develops Vitamin D Tracker. You can use the app without an account. The app calculates vitamin D estimates on your device. It does not send your health records to the developer, sell personal information, show ads, or track you across apps or websites.
+Kate Catlin develops Vitamin D Tracker. You can use the app without an account. The app calculates vitamin D estimates on your device. Unless you connect Claude, as described below, it does not send your health records to the developer. It does not sell personal information, show ads, or track you across apps or websites.
 
 ## Information on your device
 
@@ -19,6 +19,17 @@ Opening Sun Session can trigger a UV lookup even before you start a timer. The a
 To avoid these requests, avoid opening Sun Session and adding past time outside. There is no separate switch for weather requests. Apple handles requests under [Apple’s privacy policy](https://www.apple.com/legal/privacy/). Apple may also provide the developer with App Store analytics or diagnostics under your Apple settings.
 
 Opening this policy or the project’s issue tracker connects you to GitHub, which handles visits under [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+## Connecting Claude
+
+This feature is optional and off unless you turn it on in **Settings → Connect to Claude**. It lets you tell Claude about time in the sun and have it added to the app.
+
+- When you connect, you sign in with Apple. An online service run by the developer stores the ID Apple gives it for you. It does not ask for or store your name or email.
+- When Claude sends a session, the service stores its start time, length, skin exposed, and cloud cover. It deletes the session once your phone confirms receiving it, or after 14 days.
+- The service does not receive your vitamin D estimate, lab results, supplements, city, skin type, or the sessions saved in the app.
+- Cloudflare hosts the service for the developer. What you tell Claude is also handled under [Anthropic’s privacy policy](https://www.anthropic.com/legal/privacy).
+
+**Disconnect** in the same screen deletes your account with the service, any waiting sessions, and Claude’s access. **Delete All Data** does this too. If your phone is offline, the app tries again the next time you open it.
 
 ## Retention and deletion
 
