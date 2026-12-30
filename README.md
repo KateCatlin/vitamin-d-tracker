@@ -14,6 +14,7 @@ A native iPhone app that helps you estimate your current vitamin D level over ti
 - **Dashboard** — Current estimated vitamin D level with source badge (Lab / Estimated), confidence indicator, baseline level, and supplement summary
 - **Sun session tracking** — Live timer with estimated vitamin D production adjusted for skin type, UV risk indicator, and skin-type-aware overexposure alerts
 - **History** — Add time outside after the fact, mark days you did not take your supplement, and change the dose for a single day
+- **Claude** — Optionally add sun sessions by telling Claude about them. This is a private test for now
 - **Settings** — Update Fitzpatrick skin type, enter new lab results, change supplement dose/type, and view model assumptions
 - **Daily catch-up** — Recalculate missed days when the dashboard loads or refreshes
 - **Beautiful design** — Light, bright, minimal UI with soft cards, rounded corners, and a sunlight-inspired yellow & sky-blue palette
@@ -108,8 +109,12 @@ vitamin-d-tracker/
 - **Swift + SwiftUI** — Modern native Apple stack
 - **MVVM** — `ObservableObject` view models with clear separation of concerns
 - **SPM library** — Business logic lives in `VitaminDTrackerCore`, testable on Linux without Xcode
-- **Local persistence** — `Codable` JSON in Keychain for profiles, labs and versioned sun samples; `UserDefaults` for other settings; no accounts or cloud sync
+- **Local persistence** — `Codable` JSON in Keychain for profiles, labs and versioned sun samples; `UserDefaults` for other settings. No account or cloud sync, unless you connect Claude
 - **Dated plans** — Lab entry can replay earlier days using the supplement history and current profile.
+
+### Related repo
+
+[**sunlevel-connect**](https://github.com/KateCatlin/sunlevel-connect) is the online service behind **Connect to Claude**. Claude sends it a sun session, and the app collects it through [ClaudeConnection](VitaminDTracker/Services/ClaudeConnection.swift). That repo is private during the test, so the link only works for collaborators. The app works fully without it. The [privacy policy](PRIVACY.md) covers what the service holds.
 
 ## Getting Started
 
@@ -170,7 +175,7 @@ The app uses a lightweight local analytics approach:
 
 - **App Store Connect** is the primary source for download counts and install data
 - **In-app tracking** records local event counts for app opens, onboarding completions, sun session starts/completions, lab result entries, and supplement updates
-- **No personal health data is collected remotely**
+- **No personal health data is included in analytics**
 - **No third-party analytics SDKs** are included by default
 
 To add remote analytics (e.g., TelemetryDeck, PostHog, or similar privacy-conscious providers), extend `AnalyticsService.swift`.
