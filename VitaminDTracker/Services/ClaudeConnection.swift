@@ -27,8 +27,8 @@ final class ClaudeConnection: ObservableObject {
         var isEmpty: Bool { added.isEmpty && problems.isEmpty }
     }
 
-    /// Set once the service is deployed. The feature stays hidden until then.
-    private static let deployedURL: URL? = nil
+    /// The feature is hidden when this is nil.
+    private static let deployedURL = URL(string: "https://sunlevel-connect.sunlevel-connect.workers.dev")
 
     static var serviceURL: URL? {
         #if DEBUG
