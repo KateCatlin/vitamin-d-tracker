@@ -52,4 +52,13 @@ public struct SupplementPlan: Codable, Identifiable, Equatable, Sendable {
     public var effectiveDailyDoseIU: Double {
         dailyDoseIU * vitaminDType.effectivenessMultiplier
     }
+
+    /// The plan with the amount actually taken on one day. Without a dose to
+    /// adjust there is nothing to edit, so an empty plan stays empty.
+    func taking(_ doseIU: Double?) -> SupplementPlan {
+        guard let doseIU, dailyDoseIU > 0 else { return self }
+        var plan = self
+        plan.dailyDoseIU = doseIU
+        return plan
+    }
 }

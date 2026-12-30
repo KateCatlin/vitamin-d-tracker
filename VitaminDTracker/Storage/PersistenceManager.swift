@@ -31,6 +31,8 @@ public final class PersistenceManager {
         static let userProfile = "userProfile"
         static let testResults = "testResults"
         static let supplementPlans = "supplementPlans"
+        static let skippedSupplementDays = "skippedSupplementDays"
+        static let customSupplementDoses = "customSupplementDoses"
         static let sunSessions = "sunSessions"
         static let currentEstimate = "currentEstimate"
         static let dailyEvents = "dailyEvents"
@@ -112,6 +114,19 @@ public final class PersistenceManager {
             .last
     }
 
+    /// Days the user reported not taking their supplement. Every other day is
+    /// assumed taken.
+    public var skippedSupplementDays: Set<CivilDay> {
+        get { load(key: Keys.skippedSupplementDays) ?? [] }
+        set { save(newValue, key: Keys.skippedSupplementDays) }
+    }
+
+    /// Total IU taken on days that differed from the plan.
+    public var customSupplementDoses: [CivilDay: Double] {
+        get { load(key: Keys.customSupplementDoses) ?? [:] }
+        set { save(newValue, key: Keys.customSupplementDoses) }
+    }
+
     // MARK: - Sun Sessions
 
     public var sunSessions: [SunExposureSession] {
@@ -187,7 +202,8 @@ public final class PersistenceManager {
         let allKeys = [
             Keys.userProfile, Keys.testResults, Keys.supplementPlans,
             Keys.sunSessions, Keys.currentEstimate, Keys.dailyEvents,
-            Keys.lastDailyUpdateDate, Keys.baselineLevel
+            Keys.lastDailyUpdateDate, Keys.baselineLevel, Keys.skippedSupplementDays,
+            Keys.customSupplementDoses
         ]
         for key in allKeys {
             defaults.removeObject(forKey: key)

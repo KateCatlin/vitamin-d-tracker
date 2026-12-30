@@ -59,6 +59,7 @@ public struct VitaminDModel {
     /// - Parameters:
     ///   - currentLevel: Current 25(OH)D level in ng/mL.
     ///   - plan: The active supplement plan.
+    ///   - supplementTaken: False when the user reported skipping this day's dose.
     ///   - sunGain: Additional gain from explicitly tracked sun sessions (default 0).
     ///   - backgroundGain: Daily gain from diet + incidental sun the user never
     ///     logs (default 0). See `ModelingAssumptions.dailyBackgroundRise` for
@@ -69,12 +70,13 @@ public struct VitaminDModel {
     public static func applyDailyUpdate(
         currentLevel: Double,
         plan: SupplementPlan,
+        supplementTaken: Bool = true,
         sunGain: Double = 0.0,
         backgroundGain: Double = 0.0
     ) -> (newLevel: Double, decayAmount: Double, supplementGain: Double) {
         let decay = dailyDecayAmount(currentLevel: currentLevel)
         let afterDecay = currentLevel - decay
-        let suppGain = dailySupplementGain(plan: plan)
+        let suppGain = supplementTaken ? dailySupplementGain(plan: plan) : 0
         let newLevel = afterDecay + suppGain + sunGain + backgroundGain
         return (newLevel: max(newLevel, 0.0), decayAmount: decay, supplementGain: suppGain)
     }
@@ -131,6 +133,8 @@ public struct VitaminDModel {
     ///     is applied (legacy supplement-only behaviour).
     ///   - skinType: Fitzpatrick skin type. Adjusts the incidental-sun portion
     ///     of the background baseline. When `nil`, the median multiplier is used.
+    ///   - skippedSupplementDays: Days the user reported not taking their dose.
+    ///   - customSupplementDoses: Total IU taken on days that differed from the plan.
     /// - Returns: The estimated current level and a list of daily update events.
     public static func computeCurrentLevel(
         anchorLevel: Double,
@@ -139,7 +143,9 @@ public struct VitaminDModel {
         supplementPlans: [SupplementPlan],
         sunSessions: [SunExposureSession],
         homeLocation: HomeLocation? = nil,
-        skinType: FitzpatrickSkinType? = nil
+        skinType: FitzpatrickSkinType? = nil,
+        skippedSupplementDays: Set<CivilDay> = [],
+        customSupplementDoses: [CivilDay: Double] = [:]
     ) -> (estimatedLevel: Double, events: [DailyUpdateEvent]) {
         let calendar = Calendar(identifier: .gregorian)
         let startOfAnchor = calendar.startOfDay(for: anchorDate)
@@ -183,10 +189,14 @@ public struct VitaminDModel {
                 dayBackgroundGain = 0.0
             }
 
-            // Apply daily update
+            // Apply daily update. The event keeps the planned dose, so a one-day
+            // change can be undone later.
+            let civilDay = CivilDay(dayDate, calendar: calendar)
+            let usualPlan = activePlan ?? SupplementPlan(dailyDoseIU: 0, vitaminDType: .d3)
             let (newLevel, decayAmt, suppGain) = applyDailyUpdate(
                 currentLevel: level,
-                plan: activePlan ?? SupplementPlan(dailyDoseIU: 0, vitaminDType: .d3),
+                plan: usualPlan.taking(customSupplementDoses[civilDay]),
+                supplementTaken: !skippedSupplementDays.contains(civilDay),
                 sunGain: daySunGain,
                 backgroundGain: dayBackgroundGain
             )
@@ -212,7 +222,8 @@ public struct VitaminDModel {
 
     /// Find the active supplement plan for a given date.
     /// The active plan is the most recent one with an effective date on or before the given date.
-    static func findActivePlan(for date: Date, plans: [SupplementPlan]) -> SupplementPlan? {
+    /// `plans` must be sorted by effective date, ascending.
+    public static func findActivePlan(for date: Date, plans: [SupplementPlan]) -> SupplementPlan? {
         let calendar = Calendar(identifier: .gregorian)
         return plans.last { plan in
             calendar.startOfDay(for: plan.effectiveDate) <= calendar.startOfDay(for: date)
@@ -241,13 +252,17 @@ public struct VitaminDModel {
             }
 
         // V2: each exposure day's input is released over the following days.
+        // `date` is midnight on the phone, which is still the previous day in a city
+        // further west. Match on the calendar date, not on that instant.
+        var ledgerDay = calendar.dateComponents([.year, .month, .day], from: date)
+        ledgerDay.hour = 12 // Noon exists in every zone, even when clocks change at midnight.
         var releasedInput = 0.0
         for session in sessions where session.isCompleted && session.calculation?.version == SolarDoseModel.version {
             guard let calculation = session.calculation else { continue }
             var exposureCalendar = Calendar(identifier: .gregorian)
             exposureCalendar.timeZone = TimeZone(identifier: calculation.timeZoneIdentifier) ?? calendar.timeZone
             // Compare civil days in the recorded exposure zone, even after travel.
-            let targetDay = exposureCalendar.startOfDay(for: date)
+            guard let targetDay = exposureCalendar.date(from: ledgerDay) else { continue }
             for dose in calculation.dailyDoses {
                 let age = exposureCalendar.dateComponents([.day], from: dose.date, to: targetDay).day ?? 0
                 releasedInput += dose.equivalentIU * SolarDoseModel.serumInputPerIU

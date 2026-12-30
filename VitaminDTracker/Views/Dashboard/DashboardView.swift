@@ -30,6 +30,11 @@ struct DashboardView: View {
                     // Recent session card
                     RecentSessionCard(summary: viewModel.lastSessionSummary)
                         .padding(.horizontal, 20)
+
+                    NavigationLink("Edit Past Days") {
+                        HistoryView()
+                    }
+                    .buttonStyle(OutlineButtonStyle())
                 }
                 .padding(.vertical, 16)
             }

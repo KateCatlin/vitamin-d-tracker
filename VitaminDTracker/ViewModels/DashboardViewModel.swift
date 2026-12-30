@@ -22,7 +22,7 @@ class DashboardViewModel: ObservableObject {
     // MARK: - Load Data
 
     func loadData() {
-        performCatchUpIfNeeded()
+        HistoryEditor.shared.catchUpIfNeeded()
 
         currentEstimate = persistence.currentEstimate
         // Each entry reanchors the model, even when an older test is entered later.
@@ -47,36 +47,6 @@ class DashboardViewModel: ObservableObject {
         }
 
         isLoading = false
-    }
-
-    // MARK: - Catch-up Logic
-
-    /// Performs catch-up calculations if the app hasn't been opened for a while.
-    func performCatchUpIfNeeded() {
-        guard let lastEstimate = persistence.currentEstimate else { return }
-
-        let calendar = Calendar(identifier: .gregorian)
-        let lastUpdate = persistence.lastDailyUpdateDate ?? lastEstimate.date
-        let today = calendar.startOfDay(for: Date())
-        let lastDay = calendar.startOfDay(for: lastUpdate)
-
-        guard lastDay < today else { return }
-
-        let profile = persistence.userProfile
-        let (newEstimate, events) = DailyUpdateService.catchUp(
-            lastEstimate: lastEstimate,
-            currentDate: Date(),
-            supplementPlans: persistence.supplementPlans,
-            sunSessions: persistence.sunSessions,
-            homeLocation: profile.homeLocation,
-            skinType: profile.skinType
-        )
-
-        if !events.isEmpty {
-            persistence.currentEstimate = newEstimate
-            persistence.addDailyEvents(events)
-            persistence.lastDailyUpdateDate = Date()
-        }
     }
 
     // MARK: - Formatted Values

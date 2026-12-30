@@ -109,6 +109,23 @@ final class UVIndexProvider {
         cache.removeAll()
     }
 
+    /// Recorded hourly UV for time already spent outside. Empty when Apple
+    /// Weather is unavailable, which leaves the clear-sky model in charge.
+    func hourlyUVIndex(for location: HomeLocation, from start: Date, to end: Date) async -> [HourlyUVReading] {
+        #if canImport(WeatherKit)
+        let coord = CLLocation(latitude: location.latitude,
+                               longitude: location.longitude)
+        // Start an hour early to include the hour the session began in.
+        guard let hours = try? await WeatherService.shared.weather(
+            for: coord,
+            including: .hourly(startDate: start.addingTimeInterval(-3600), endDate: end.addingTimeInterval(3600))
+        ) else { return [] }
+        return hours.map { HourlyUVReading(date: $0.date, uvIndex: Double($0.uvIndex.value)) }
+        #else
+        return []
+        #endif
+    }
+
     // MARK: - WeatherKit
 
     private func fetchFromWeatherKit(location: HomeLocation) async -> UVIndexReading? {
