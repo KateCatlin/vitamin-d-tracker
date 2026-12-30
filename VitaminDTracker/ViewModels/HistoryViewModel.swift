@@ -35,6 +35,10 @@ final class HistoryViewModel: ObservableObject {
     // New session fields
     @Published var showAddSession = false
     @Published var startTime = Date()
+    /// Where the new session was. Changing it keeps the time on the clock the same.
+    @Published var cityName = "" {
+        didSet { if oldValue != cityName, !oldValue.isEmpty { moveStart(from: clock(in: oldValue)) } }
+    }
     @Published var durationMinutes = 10
     @Published var skinExposureFraction = 0.25
     @Published var cloudCoverFraction = 0.0
@@ -47,7 +51,38 @@ final class HistoryViewModel: ObservableObject {
 
     var canAddSession: Bool { persistence.userProfile.homeLocation != nil }
 
-    var cityName: String { persistence.userProfile.homeLocation?.displayName ?? "" }
+    private var home: HomeLocation? { persistence.userProfile.homeLocation }
+
+    /// The saved city first, then the rest.
+    var cityChoices: [HomeLocation] {
+        (home.map { [$0] } ?? []) + CityDatabase.cities.filter { $0.cityName != home?.cityName }
+    }
+
+    /// The saved city keeps using the phone's clock. Anywhere else uses its own.
+    private func location(named name: String) -> HomeLocation? {
+        name == home?.cityName ? home : CityDatabase.cities.first { $0.cityName == name }?.onItsOwnClock
+    }
+
+    private func clock(in name: String) -> TimeZone {
+        guard let place = location(named: name), place.timeZoneIdentifier != nil else { return .current }
+        return place.timeZone
+    }
+
+    var clock: TimeZone { clock(in: cityName) }
+
+    var placeNote: String {
+        cityName == home?.cityName
+            ? "Uses UV for \(cityName), your saved city. Change it if you were somewhere else."
+            : "Uses UV and local time for \(cityName)."
+    }
+
+    private func moveStart(from oldClock: TimeZone) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = oldClock
+        let shown = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: startTime)
+        calendar.timeZone = clock
+        startTime = calendar.date(from: shown) ?? startTime
+    }
 
     func loadData() {
         let calendar = Calendar(identifier: .gregorian)
@@ -120,13 +155,14 @@ final class HistoryViewModel: ObservableObject {
     }
 
     func beginAddingSession() {
+        cityName = home?.cityName ?? ""
         startTime = Date().addingTimeInterval(-Double(durationMinutes) * 60)
         errorMessage = nil
         showAddSession = true
     }
 
     func saveSession() async {
-        guard !isSaving, let location = persistence.userProfile.homeLocation else { return }
+        guard !isSaving, let location = location(named: cityName) else { return }
         isSaving = true
         defer { isSaving = false }
         do {

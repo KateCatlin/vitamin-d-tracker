@@ -49,7 +49,7 @@ struct ClaudeConnectionView: View {
             .frame(height: 50)
             .listRowInsets(EdgeInsets())
         } footer: {
-            Text("Sessions you tell Claude about pass through an online service run by Sunlevel's developer. It holds the start time, length, skin exposed and cloud cover until this phone picks them up, for up to 14 days, along with an ID from Apple. It never gets your name, email, estimate, lab results or supplements.")
+            Text("Sessions you tell Claude about pass through an online service run by Sunlevel's developer. It holds the start time, length, skin exposed, cloud cover and any city you name until this phone picks them up, for up to 14 days, along with an ID from Apple. It never gets your name, email, estimate, lab results or supplements.")
         }
     }
 
@@ -59,17 +59,22 @@ struct ClaudeConnectionView: View {
                 .foregroundColor(.healthGreen)
         }
         Section {
+            step(1, "Copy this address. It isn't a web page: you'll paste it into Claude.")
             Text(ClaudeConnection.connectorAddress)
                 .font(.footnote.monospaced())
                 .textSelection(.enabled)
-            Button(copied ? "Copied" : "Copy Address") {
+            Button(copied ? "Copied" : "Copy Address for Claude") {
                 UIPasteboard.general.string = ClaudeConnection.connectorAddress
                 copied = true
             }
+            step(2, "On a computer, open **claude.ai/customize/connectors**. In Claude, that's **Customize → Connectors**, not Settings.")
+            step(3, "Choose **Add**, then **Add custom connector**.")
+            step(4, "Paste the address and choose **Continue**. Name it Sunlevel, leave the sign-in choices as they are, then choose **Add**.")
+            step(5, "Choose **Connect** and sign in with the same Apple Account you used here.")
         } header: {
-            Text("Set up Claude once")
+            Text("Finish in Claude, once")
         } footer: {
-            Text("In Claude's connector settings, add a custom connector with this address. Then sign in with the same Apple Account you used here.")
+            Text("After that it works in Claude on your phone too. Start a new chat and say where you were, when, for how long and what you wore. If you don't name a city, Sunlevel uses your saved one.")
         }
         Section {
             Button("Disconnect", role: .destructive) { confirmDisconnect = true }
@@ -79,6 +84,12 @@ struct ClaudeConnectionView: View {
                     Text("This deletes your account with the online service, including any sessions still waiting there. Sessions already in Sunlevel stay.")
                 }
         }
+    }
+}
+
+private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
+    Label { Text(text) } icon: {
+        Image(systemName: "\(number).circle.fill").foregroundColor(.sunOrange)
     }
 }
 

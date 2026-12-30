@@ -10,7 +10,7 @@ import Combine
 ///
 /// Claude sends them to the Sunlevel Connect service, which holds each one until
 /// this phone confirms it. Nothing goes the other way: the service is never told
-/// about estimates, lab results, supplements or saved sessions.
+/// about estimates, lab results, supplements, saved sessions or the saved city.
 @MainActor
 final class ClaudeConnection: ObservableObject {
 
@@ -171,7 +171,7 @@ final class ClaudeConnection: ObservableObject {
         defer { isPickingUp = false }
         await finishDeletion()
         guard let token: String = keychain.load(forKey: Keys.token),
-              let location = persistence.userProfile.homeLocation else { return }
+              let home = persistence.userProfile.homeLocation else { return }
 
         struct Reply: Decodable { let sessions: [ReceivedSession] }
         let sessions: [ReceivedSession]
@@ -194,7 +194,7 @@ final class ClaudeConnection: ObservableObject {
             // when the confirmation below didn't get through.
             var handled: Set<UUID> = keychain.load(forKey: Keys.handled) ?? []
             if !handled.contains(session.id) {
-                guard await save(session, at: location, while: token) else { continue }
+                guard await save(session, home: home, while: token) else { continue }
                 handled.insert(session.id)
                 keychain.save(handled, forKey: Keys.handled)
             }
@@ -211,12 +211,16 @@ final class ClaudeConnection: ObservableObject {
     }
 
     /// - Returns: False to leave the session with the service for later.
-    private func save(_ session: ReceivedSession, at location: HomeLocation, while token: String) async -> Bool {
+    private func save(_ session: ReceivedSession, home: HomeLocation, while token: String) async -> Bool {
         let details = "\(session.minutes) min on \(session.start.replacingOccurrences(of: "T", with: " at "))"
         do {
             let start = try session.startTime()
-            let label = "\(start.formatted(.dateTime.month().day().hour().minute())), \(session.minutes) min, "
-                + "\(session.skinPercent)% skin"
+            let place = try session.location()
+            let location = place ?? home
+            var style = Date.FormatStyle.dateTime.month().day().hour().minute()
+            style.timeZone = place?.timeZone ?? .current
+            let label = "\(start.formatted(style)), \(session.minutes) min, \(session.skinPercent)% skin, "
+                + (place?.cityName ?? "\(home.cityName) (your saved city)")
             do {
                 try await editor.logPastSession(
                     id: session.id, location: location, startTime: start,

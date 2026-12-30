@@ -77,12 +77,16 @@ class DashboardViewModel: ObservableObject {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
+        // A session in another city shows that city and its time.
+        let elsewhere = session.location.timeZoneIdentifier != nil
+        if elsewhere { formatter.timeZone = session.location.timeZone }
+        let place = elsewhere ? " in \(session.location.cityName)" : ""
         let duration = Int(session.durationMinutes)
         // Show IU plus the eventual blood-level change. estimatedVitaminDGain is
         // always 0 for v2 sessions (their input arrives over later days).
-        let iu = String(format: "+%.0f IU", session.estimatedEquivalentIU)
+        let iu = UnitConversion.formattedIUGain(session.estimatedEquivalentIU)
         let gain = UnitConversion.formattedLevelChange(session.estimatedSerumInput)
-        return "\(formatter.string(from: session.startTime)) — \(duration) min, \(iu), \(gain)"
+        return "\(formatter.string(from: session.startTime))\(place) — \(duration) min, \(iu), \(gain)"
     }
 
     /// Color hint for the level indicator.

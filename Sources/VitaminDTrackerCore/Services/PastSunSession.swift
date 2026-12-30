@@ -22,6 +22,10 @@ public enum PastSunSession {
 
     public static let maximumDuration: TimeInterval = 12 * 60 * 60
 
+    /// Weather UV comes as whole numbers, so a reading of 0 means anything under 0.5.
+    /// When the sun is up, use the clear-sky value instead, up to the middle of that range.
+    static let mostUVBehindAZeroReading = 0.25
+
     /// - Parameters:
     ///   - hourlyUV: Weather readings covering the session. Any part without a
     ///     reading uses the clear-sky model with `cloudCoverFraction`.
@@ -61,10 +65,14 @@ public enum PastSunSession {
             let reading = readings.last {
                 $0.date <= date && date.timeIntervalSince($0.date) < 3600
             }
+            var uvIndex = reading?.uvIndex ?? BaselineEstimator.estimateUVIndex(location: location, date: date)
+            if let reading, reading.uvIndex == 0 {
+                uvIndex = min(BaselineEstimator.estimateUVIndex(location: location, date: reading.date),
+                              mostUVBehindAZeroReading)
+            }
             return SolarExposureSample(
                 date: date,
-                uvIndex: reading?.uvIndex
-                    ?? BaselineEstimator.estimateUVIndex(location: location, date: date),
+                uvIndex: uvIndex,
                 source: reading == nil ? .clearSkyModel : .weatherAdjusted,
                 skinFraction: skinExposureFraction,
                 cloudFraction: cloudCoverFraction,

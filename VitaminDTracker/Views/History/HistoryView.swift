@@ -55,12 +55,20 @@ struct HistoryView: View {
                     ForEach(day.sessions) { session in
                         HStack {
                             Label {
-                                Text("\(session.startTime, style: .time), \(Int(session.durationMinutes.rounded())) min")
+                                let minutes = Int(session.durationMinutes.rounded())
+                                if session.location.timeZoneIdentifier == nil {
+                                    Text("\(session.startTime, style: .time), \(minutes) min")
+                                } else {
+                                    Text("\(session.startTime.formatted(Date.FormatStyle(time: .shortened, timeZone: session.location.timeZone))), \(minutes) min")
+                                    Text(session.location.cityName)
+                                        .font(.caption)
+                                        .foregroundColor(.textSecondary)
+                                }
                             } icon: {
                                 Image(systemName: "sun.max.fill")
                             }
                             Spacer()
-                            Text(String(format: "+%.0f IU", session.estimatedEquivalentIU))
+                            Text(UnitConversion.formattedIUGain(session.estimatedEquivalentIU))
                                 .foregroundColor(.textSecondary)
                         }
                     }
@@ -152,11 +160,16 @@ private struct AddPastSessionView: View {
         NavigationStack {
             Form {
                 Section {
+                    Picker("City", selection: $viewModel.cityName) {
+                        ForEach(viewModel.cityChoices, id: \.cityName) { Text($0.displayName).tag($0.cityName) }
+                    }
+                    .pickerStyle(.navigationLink)
                     DatePicker("Started", selection: $viewModel.startTime, in: ...Date())
+                        .environment(\.timeZone, viewModel.clock)
                     Stepper("\(viewModel.durationMinutes) minutes",
                             value: $viewModel.durationMinutes, in: 5...480, step: 5)
                 } footer: {
-                    Text("Uses UV for \(viewModel.cityName).")
+                    Text(viewModel.placeNote)
                 }
 
                 Section {

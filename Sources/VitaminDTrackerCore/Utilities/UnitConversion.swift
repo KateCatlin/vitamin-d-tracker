@@ -45,6 +45,13 @@ public struct UnitConversion {
         mcg * 40.0
     }
 
+    /// Formats vitamin D from the sun such as "+58 IU". A real but tiny amount
+    /// shows as "+<1 IU" so that it never looks like nothing.
+    public static func formattedIUGain(_ iu: Double) -> String {
+        guard iu.isFinite, iu > 0 else { return "+0 IU" }
+        return iu < 1 ? "+<1 IU" : String(format: "+%.0f IU", iu)
+    }
+
     /// Formats a blood-level change such as "+0.01 ng/mL" with enough precision
     /// that a real gain never displays as "+0.0". Gains of 1 ng/mL or more use
     /// one decimal, smaller gains two, and anything that would round to 0.00 shows "<0.01".

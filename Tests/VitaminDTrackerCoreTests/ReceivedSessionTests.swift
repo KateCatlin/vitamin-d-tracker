@@ -51,4 +51,35 @@ final class ReceivedSessionTests: XCTestCase {
         XCTAssertNoThrow(try start("2026-12-16T00:00"))
         assertProblem(.tooOld) { try start("2026-12-15T23:59") }
     }
+
+    func testUsesTheNamedCityAndItsClock() throws {
+        let json = #"{"id":"6f1c1f0e-6f0b-4c5e-9d5c-0d6a6a1f2b3c","start":"2026-12-28T13:00","minutes":30,"skinPercent":5,"cloudPercent":0,"place":{"name":"New York","latitude":40.71,"longitude":-74.01,"timeZone":"America/New_York"}}"#
+        let session = try JSONDecoder().decode(ReceivedSession.self, from: Data(json.utf8))
+        // 1 PM in New York is 10 AM on this phone.
+        XCTAssertEqual(try session.startTime(now: date(12, 29, 15), calendar: calendar), date(12, 28, 10))
+        let location = try XCTUnwrap(session.location())
+        XCTAssertEqual(location.cityName, "New York")
+        XCTAssertEqual(location.timeZone.identifier, "America/New_York")
+    }
+
+    func testRejectsAPlaceItCannotUse() {
+        let good = ReceivedSession.Place(name: "Oslo", latitude: 59.9, longitude: 10.8, timeZone: "Europe/Oslo")
+        for change in [{ $0.name = " " }, { $0.latitude = 91 }, { $0.longitude = 181 }, { $0.timeZone = "Nowhere/Here" }]
+            as [(inout ReceivedSession.Place) -> Void] {
+            var place = good
+            change(&place)
+            let session = ReceivedSession(id: UUID(), start: "2026-12-28T13:00", minutes: 30, skinPercent: 5,
+                                          cloudPercent: 0, place: place)
+            assertProblem(.invalid) { try session.startTime(now: date(12, 29, 15), calendar: calendar) }
+        }
+    }
+
+    func testLocationsSavedBeforeTimeZonesStillLoad() throws {
+        let old = #"{"cityName":"Honolulu","country":"US","latitude":21.3069,"longitude":-157.8583}"#
+        let location = try JSONDecoder().decode(HomeLocation.self, from: Data(old.utf8))
+        XCTAssertNil(location.timeZoneIdentifier)
+        XCTAssertEqual(location.timeZone.identifier, "Pacific/Honolulu")
+        let moved = try JSONDecoder().decode(HomeLocation.self, from: JSONEncoder().encode(location.onItsOwnClock))
+        XCTAssertEqual(moved.timeZoneIdentifier, "Pacific/Honolulu")
+    }
 }

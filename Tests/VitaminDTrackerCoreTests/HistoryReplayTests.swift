@@ -177,6 +177,35 @@ final class HistoryReplayTests: XCTestCase {
         XCTAssertEqual(samples[0].uvReferenceDate, hour)
     }
 
+    /// A 3 PM winter walk in Seattle with only the face showing.
+    func testLowWinterSunCountsForALittleInsteadOfNothing() throws {
+        let seattle = HomeLocation(cityName: "Seattle", latitude: 47.6062, longitude: -122.3321)
+        var clock = Calendar(identifier: .gregorian)
+        clock.timeZone = seattle.timeZone
+        func walk(hour: Int, uv: Double?) throws -> Double {
+            let start = try XCTUnwrap(clock.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: hour)))
+            let session = try PastSunSession.make(
+                location: seattle, startTime: start, duration: 1800, skinExposureFraction: 0.05, skinType: .typeIII,
+                hourlyUV: uv.map { [HourlyUVReading(date: start, uvIndex: $0)] } ?? [], now: .distantFuture)
+            return try XCTUnwrap(SolarDoseModel.recalculate([session], through: .distantFuture).first).estimatedEquivalentIU
+        }
+        let clearSky = try walk(hour: 15, uv: nil)
+        XCTAssertGreaterThan(clearSky, 0)
+        XCTAssertLessThan(clearSky, 10)
+        XCTAssertEqual(try walk(hour: 15, uv: 0), clearSky, accuracy: clearSky * 0.05)
+        // A rounded-down reading can't stand for more UV than it could have hidden.
+        XCTAssertLessThan(try walk(hour: 12, uv: 0), try walk(hour: 12, uv: 1) / 2)
+        XCTAssertGreaterThan(try walk(hour: 12, uv: 0), 0)
+        XCTAssertEqual(try walk(hour: 22, uv: 0), 0)
+    }
+
+    func testTinyAmountsNeverLookLikeNothing() {
+        XCTAssertEqual(UnitConversion.formattedIUGain(0), "+0 IU")
+        XCTAssertEqual(UnitConversion.formattedIUGain(0.02), "+<1 IU")
+        XCTAssertEqual(UnitConversion.formattedIUGain(4.41), "+4 IU")
+        XCTAssertEqual(UnitConversion.formattedIUGain(2403.2), "+2403 IU")
+    }
+
     func testRejectsOverlapFutureAndInvalidDuration() throws {
         let saved = try pastSession()
         XCTAssertThrowsError(try pastSession(at: midday.addingTimeInterval(300), existing: [saved])) {

@@ -6,12 +6,24 @@ public struct HomeLocation: Codable, Equatable, Sendable {
     public var country: String
     public var latitude: Double
     public var longitude: Double
+    /// Set when a session was somewhere other than the saved city. Its times are
+    /// then read and shown on that place's clock instead of the phone's.
+    public var timeZoneIdentifier: String?
 
-    public init(cityName: String, country: String = "", latitude: Double, longitude: Double) {
+    public init(cityName: String, country: String = "", latitude: Double, longitude: Double,
+                timeZoneIdentifier: String? = nil) {
         self.cityName = cityName
         self.country = country
         self.latitude = latitude
         self.longitude = longitude
+        self.timeZoneIdentifier = timeZoneIdentifier
+    }
+
+    /// The same place, with its clock used for times.
+    public var onItsOwnClock: HomeLocation {
+        var place = self
+        place.timeZoneIdentifier = timeZone.identifier
+        return place
     }
 
     /// Display name including country when available.
@@ -24,6 +36,7 @@ public struct HomeLocation: Codable, Equatable, Sendable {
     /// their IANA zone; anything else falls back to a whole-hour offset from
     /// longitude (local mean solar time), which keeps midnight near solar midnight.
     public var timeZone: TimeZone {
+        if let timeZoneIdentifier, let zone = TimeZone(identifier: timeZoneIdentifier) { return zone }
         if let identifier = CityDatabase.timeZoneIdentifiers[cityName],
            let zone = TimeZone(identifier: identifier) {
             return zone
@@ -38,6 +51,7 @@ public struct HomeLocation: Codable, Equatable, Sendable {
         country = try container.decodeIfPresent(String.self, forKey: .country) ?? ""
         latitude = try container.decode(Double.self, forKey: .latitude)
         longitude = try container.decode(Double.self, forKey: .longitude)
+        timeZoneIdentifier = try container.decodeIfPresent(String.self, forKey: .timeZoneIdentifier)
     }
 }
 

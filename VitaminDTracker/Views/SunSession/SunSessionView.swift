@@ -354,7 +354,7 @@ struct SessionCompleteContent: View {
                     SessionResultRow(label: "Duration", value: durationText(session.durationMinutes))
                     SessionResultRow(
                         label: "Vitamin D Produced",
-                        value: String(format: "+%.0f IU", session.estimatedEquivalentIU)
+                        value: UnitConversion.formattedIUGain(session.estimatedEquivalentIU)
                     )
                     // Total change this session adds; for v2 sessions it reaches
                     // the blood gradually over the following days.

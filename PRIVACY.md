@@ -25,8 +25,8 @@ Opening this policy or the project’s issue tracker connects you to GitHub, whi
 This feature is optional and off unless you turn it on in **Settings → Connect to Claude**. It lets you tell Claude about time in the sun and have it added to the app.
 
 - When you connect, you sign in with Apple. An online service run by the developer stores the ID Apple gives it for you. It does not ask for or store your name or email.
-- When Claude sends a session, the service stores its start time, length, skin exposed, and cloud cover. It deletes the session once your phone confirms receiving it, or after 14 days.
-- The service does not receive your vitamin D estimate, lab results, supplements, city, skin type, or the sessions saved in the app.
+- When Claude sends a session, the service stores its start time, length, skin exposed, and cloud cover. If you tell Claude where you were, it also stores that city’s name, approximate coordinates, and time zone. It deletes the session once your phone confirms receiving it, or after 14 days.
+- The service does not receive your vitamin D estimate, lab results, supplements, saved city, skin type, or the sessions saved in the app.
 - Cloudflare hosts the service for the developer. What you tell Claude is also handled under [Anthropic’s privacy policy](https://www.anthropic.com/legal/privacy).
 
 **Disconnect** in the same screen deletes your account with the service, any waiting sessions, and Claude’s access. **Delete All Data** does this too. If your phone is offline, the app tries again the next time you open it.
