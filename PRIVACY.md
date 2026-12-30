@@ -9,7 +9,7 @@ Kate Catlin develops Vitamin D Tracker. You can use the app without an account. 
 The app uses information you provide to estimate vitamin D levels, show your history, and track sun exposure.
 
 - Your profile (including your chosen city and skin type), vitamin D blood test results, and sun sessions are stored in the device’s Keychain.
-- Supplement plans, days you mark a supplement as not taken, daily updates, estimates, and preferences are stored in local app storage. Device backups may include this information depending on your settings.
+- Supplement plans, days you mark a supplement as not taken, doses you change for a single day, daily updates, estimates, and preferences are stored in local app storage. Device backups may include this information depending on your settings.
 - The app records local counts and last-use dates for events such as opening the app, completing onboarding, starting a session, and entering a lab result. These counters do not contain the lab values. The app does not upload them to the developer.
 
 ## UV lookups and external services

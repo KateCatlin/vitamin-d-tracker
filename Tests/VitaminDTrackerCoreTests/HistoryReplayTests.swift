@@ -58,6 +58,51 @@ final class HistoryReplayTests: XCTestCase {
         XCTAssertEqual(before.newEstimate.estimatedLevel - after.estimate.estimatedLevel, expected, accuracy: 1e-9)
     }
 
+    func testOneDayDoseAddsOnlyTheExtraAmount() {
+        let before = catchUp()
+        let doses = [CivilDay(midday): 5000.0]
+        let late = HistoryReplay.replay(estimate: before.newEstimate, events: before.events, sunSessions: [],
+                                        skippedSupplementDays: [], customSupplementDoses: doses)
+        let extra = ModelingAssumptions.dailySupplementRise(doseIU: 3000, vitaminDType: .d3)
+        let expected = extra * pow(1 - ModelingAssumptions.dailyDecayRate, 6)
+        XCTAssertEqual(late.estimate.estimatedLevel - before.newEstimate.estimatedLevel, expected, accuracy: 1e-9)
+
+        // Entering it before the day is processed gives the same result.
+        let onTime = DailyUpdateService.catchUp(
+            lastEstimate: anchor, currentDate: now, supplementPlans: plans, sunSessions: [],
+            homeLocation: phoenix, skinType: .typeII, customSupplementDoses: doses)
+        XCTAssertEqual(late.events.map(\.newLevel), onTime.events.map(\.newLevel))
+
+        // The ledger keeps the usual dose, so clearing the edit restores it exactly.
+        XCTAssertEqual(late.events.map(\.activeDoseIU), before.events.map(\.activeDoseIU))
+        let undone = HistoryReplay.replay(estimate: late.estimate, events: late.events,
+                                          sunSessions: [], skippedSupplementDays: [])
+        XCTAssertEqual(undone.estimate.estimatedLevel, before.newEstimate.estimatedLevel, accuracy: 1e-9)
+    }
+
+    func testOneDayDoseIsKeptWhenALabResultReplaysTheDay() {
+        let lab = VitaminDTestResult(value: 30, unit: .ngPerML, testDate: anchor.date)
+        let doses = [CivilDay(midday): 5000.0]
+        let result = DailyUpdateService.applyLabResult(
+            testResult: lab, currentDate: now, supplementPlans: plans, sunSessions: [],
+            homeLocation: phoenix, skinType: .typeII, customSupplementDoses: doses)
+        let edited = result.events.filter { $0.supplementGain > result.events[0].supplementGain }
+        XCTAssertEqual(edited.map { CivilDay($0.date) }, [CivilDay(midday)])
+    }
+
+    func testSkippedDayAndDayWithoutAPlanIgnoreTheCustomDose() {
+        let day = CivilDay(midday)
+        let before = catchUp()
+        let skipped = HistoryReplay.replay(estimate: before.newEstimate, events: before.events, sunSessions: [],
+                                           skippedSupplementDays: [day], customSupplementDoses: [day: 5000])
+        XCTAssertEqual(skipped.events.first { CivilDay($0.date) == day }?.supplementGain, 0)
+
+        let noPlan = DailyUpdateService.catchUp(
+            lastEstimate: anchor, currentDate: now, supplementPlans: [], sunSessions: [],
+            homeLocation: phoenix, skinType: .typeII, customSupplementDoses: [day: 5000])
+        XCTAssertTrue(noPlan.events.allSatisfy { $0.supplementGain == 0 })
+    }
+
     func testUndoRestoresTheOriginalEstimate() {
         let before = catchUp()
         let skipped = HistoryReplay.replay(estimate: before.newEstimate, events: before.events,
@@ -91,6 +136,27 @@ final class HistoryReplayTests: XCTestCase {
                                           sunSessions: [], skippedSupplementDays: [CivilDay(midday)])
         XCTAssertEqual(result.estimate, today)
         XCTAssertEqual(result.events, old.events)
+    }
+
+    func testSunReleaseStartsTheNextDayWhenTheCityIsWestOfThePhone() throws {
+        var phone = Calendar(identifier: .gregorian)
+        phone.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let honolulu = HomeLocation(cityName: "Honolulu", latitude: 21.3069, longitude: -157.8583)
+        let noon = try XCTUnwrap(phone.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 12)))
+        let walk = try PastSunSession.make(
+            location: honolulu, startTime: noon, duration: 600, skinExposureFraction: 0.25,
+            skinType: .typeII, now: noon.addingTimeInterval(86_400))
+        let session = try XCTUnwrap(
+            SolarDoseModel.recalculate([walk], through: noon.addingTimeInterval(86_400)).first)
+        XCTAssertGreaterThan(session.estimatedSerumInput, 0)
+
+        for age in 0...2 {
+            let day = phone.startOfDay(for: try XCTUnwrap(phone.date(byAdding: .day, value: age, to: noon)))
+            XCTAssertEqual(
+                VitaminDModel.sunGainForDay(date: day, sessions: [session], calendar: phone),
+                session.estimatedSerumInput * SolarDoseModel.releasedFraction(daysAfterExposure: age),
+                accuracy: 1e-12, "\(age) days after the walk")
+        }
     }
 
     // MARK: - Past sessions

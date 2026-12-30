@@ -13,7 +13,8 @@ public enum HistoryReplay {
         estimate: VitaminDStateEstimate,
         events: [DailyUpdateEvent],
         sunSessions: [SunExposureSession],
-        skippedSupplementDays: Set<CivilDay>
+        skippedSupplementDays: Set<CivilDay>,
+        customSupplementDoses: [CivilDay: Double] = [:]
     ) -> (estimate: VitaminDStateEstimate, events: [DailyUpdateEvent]) {
         guard let start = currentRunStart(estimate: estimate, events: events) else {
             return (estimate, events)
@@ -26,11 +27,12 @@ public enum HistoryReplay {
             var event = events[index]
             let plan = SupplementPlan(dailyDoseIU: event.activeDoseIU,
                                       vitaminDType: event.activeVitaminDType)
-            let skipped = skippedSupplementDays.contains(CivilDay(event.date, calendar: calendar))
+            let day = CivilDay(event.date, calendar: calendar)
             event.sunExposureGain = VitaminDModel.sunGainForDay(
                 date: event.date, sessions: sunSessions, calendar: calendar)
             let update = VitaminDModel.applyDailyUpdate(
-                currentLevel: level, plan: plan, supplementTaken: !skipped,
+                currentLevel: level, plan: plan.taking(customSupplementDoses[day]),
+                supplementTaken: !skippedSupplementDays.contains(day),
                 sunGain: event.sunExposureGain, backgroundGain: event.backgroundGain)
             event.previousLevel = level
             event.decayAmount = update.decayAmount

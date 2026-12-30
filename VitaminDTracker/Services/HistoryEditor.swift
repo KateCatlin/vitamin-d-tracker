@@ -73,6 +73,19 @@ final class HistoryEditor {
         replay()
     }
 
+    /// Records the total taken on one day, leaving the regular plan alone.
+    /// - Parameter doseIU: Nil goes back to the usual dose.
+    func setSupplementDose(_ doseIU: Double?, on date: Date) {
+        catchUpIfNeeded()
+        let day = CivilDay(date)
+        var doses = persistence.customSupplementDoses
+        doses[day] = doseIU
+        persistence.customSupplementDoses = doses
+        // Entering an amount means it was taken.
+        persistence.skippedSupplementDays.remove(day)
+        replay()
+    }
+
     /// Applies any days missed since the app was last open.
     func catchUpIfNeeded() {
         guard let lastEstimate = persistence.currentEstimate else { return }
@@ -92,7 +105,8 @@ final class HistoryEditor {
             sunSessions: persistence.sunSessions,
             homeLocation: profile.homeLocation,
             skinType: profile.skinType,
-            skippedSupplementDays: persistence.skippedSupplementDays
+            skippedSupplementDays: persistence.skippedSupplementDays,
+            customSupplementDoses: persistence.customSupplementDoses
         )
 
         if !events.isEmpty {
@@ -117,7 +131,8 @@ final class HistoryEditor {
             estimate: estimate,
             events: persistence.dailyEvents,
             sunSessions: persistence.sunSessions,
-            skippedSupplementDays: persistence.skippedSupplementDays
+            skippedSupplementDays: persistence.skippedSupplementDays,
+            customSupplementDoses: persistence.customSupplementDoses
         )
         persistence.currentEstimate = result.estimate
         persistence.dailyEvents = result.events

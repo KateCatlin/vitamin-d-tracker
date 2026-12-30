@@ -15,19 +15,41 @@ struct HistoryView: View {
                 }
                 .disabled(!viewModel.canAddSession)
             } footer: {
-                Text("Supplements count as taken unless you turn a day off. Changes to days before your latest blood test may not affect your estimate.")
+                Text("Supplements count as taken unless you turn a day off. Tap a dose to change it for that day only. Changes to days before your latest blood test may not affect your estimate.")
             }
 
             ForEach(viewModel.days) { day in
                 Section {
                     if let dose = day.doseText {
-                        Toggle(isOn: Binding(
-                            get: { day.supplementTaken },
-                            set: { viewModel.setSupplementTaken($0, on: day) }
-                        )) {
-                            Label("Took \(dose)", systemImage: "pills.fill")
+                        HStack {
+                            Button {
+                                viewModel.beginEditingDose(on: day)
+                            } label: {
+                                Label {
+                                    Text("Took \(dose)")
+                                        .foregroundColor(.textPrimary)
+                                    if day.customDoseIU != nil {
+                                        Text("Edited")
+                                            .font(.caption)
+                                            .foregroundColor(.textSecondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: "pills.fill")
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            // Keeps the button and the switch separately tappable in a row.
+                            .buttonStyle(.borderless)
+                            .accessibilityHint("Changes the dose for this day only")
+
+                            Toggle("Supplement taken", isOn: Binding(
+                                get: { day.supplementTaken },
+                                set: { viewModel.setSupplementTaken($0, on: day) }
+                            ))
+                            .labelsHidden()
+                            .tint(.sunOrange)
                         }
-                        .tint(.sunOrange)
                     }
 
                     ForEach(day.sessions) { session in
@@ -59,6 +81,63 @@ struct HistoryView: View {
         .sheet(isPresented: $viewModel.showAddSession) {
             AddPastSessionView(viewModel: viewModel)
         }
+        .sheet(item: $viewModel.editingDoseDay) { day in
+            EditDoseView(viewModel: viewModel, day: day)
+        }
+    }
+}
+
+private struct EditDoseView: View {
+    @ObservedObject var viewModel: HistoryViewModel
+    let day: HistoryViewModel.Day
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var doseFocused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack {
+                        Text("Total taken")
+                        TextField("IU", text: $viewModel.newDoseText)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .focused($doseFocused)
+                            .accessibilityLabel("Total taken, in IU")
+                        Text("IU")
+                            .foregroundColor(.textSecondary)
+                    }
+                } header: {
+                    Text(day.date, format: .dateTime.weekday(.wide).month().day())
+                } footer: {
+                    if let plan = day.usualPlan {
+                        Text("Enter everything you took that day, including your usual \(Int(plan.dailyDoseIU)) IU \(plan.vitaminDType.rawValue). Other days don't change.")
+                    }
+                }
+
+                if !viewModel.newDoseText.isEmpty && viewModel.newDose == nil {
+                    Text("Enter a whole number from 1 to \(HistoryViewModel.maximumDoseIU). If you took none, turn the day off instead.")
+                        .foregroundColor(.warningRed)
+                }
+
+                if day.customDoseIU != nil {
+                    Button("Use Usual Dose") { viewModel.useUsualDose() }
+                }
+            }
+            .navigationTitle("Edit Dose")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { viewModel.saveDose() }
+                        .disabled(viewModel.newDose == nil)
+                }
+            }
+            .onAppear { doseFocused = true }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

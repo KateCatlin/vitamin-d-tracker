@@ -398,7 +398,8 @@ class SunSessionViewModel: ObservableObject {
                 supplementPlans: persistence.supplementPlans,
                 sunSessions: persistence.sunSessions,
                 homeLocation: profile.homeLocation, skinType: profile.skinType,
-                skippedSupplementDays: persistence.skippedSupplementDays
+                skippedSupplementDays: persistence.skippedSupplementDays,
+                customSupplementDoses: persistence.customSupplementDoses
             )
             if !update.events.isEmpty {
                 persistence.currentEstimate = update.newEstimate

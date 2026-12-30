@@ -13,7 +13,7 @@ A native iPhone app that helps you estimate your current vitamin D level over ti
 - **Onboarding flow** — City selection → Fitzpatrick skin type → optional lab result → supplement dose & type (D2/D3) → medical disclaimer
 - **Dashboard** — Current estimated vitamin D level with source badge (Lab / Estimated), confidence indicator, baseline level, and supplement summary
 - **Sun session tracking** — Live timer with estimated vitamin D production adjusted for skin type, UV risk indicator, and skin-type-aware overexposure alerts
-- **History** — Add time outside after the fact, and mark days you did not take your supplement
+- **History** — Add time outside after the fact, mark days you did not take your supplement, and change the dose for a single day
 - **Settings** — Update Fitzpatrick skin type, enter new lab results, change supplement dose/type, and view model assumptions
 - **Daily catch-up** — Recalculate missed days when the dashboard loads or refreshes
 - **Beautiful design** — Light, bright, minimal UI with soft cards, rounded corners, and a sunlight-inspired yellow & sky-blue palette
@@ -39,7 +39,7 @@ today = max(0, yesterday × (1 − r)
                + sun_input_today)
 ```
 
-All contributions to the level are in ng/mL. The app selects the latest plan effective on or before each simulated day. With no active plan, or on a day marked as not taken, the supplement term is zero. With no home location the background term is zero.
+All contributions to the level are in ng/mL. The app selects the latest plan effective on or before each simulated day. With no active plan, or on a day marked as not taken, the supplement term is zero. A dose edited for one day replaces the plan’s dose on that day only. With no home location the background term is zero.
 
 **Example.** At 25 ng/mL with a 25 ng/mL baseline, decay and background cancel. A plan of 1,000 IU/day of D3 adds about 0.325 ng/mL on the first simulated day with no logged sun. Holding those inputs constant, the estimate approaches 35 ng/mL. This illustrates the arithmetic, not a dose recommendation.
 
@@ -162,7 +162,7 @@ The [dashboard](VitaminDTracker/Views/Dashboard/DashboardView.swift) checks for 
 
 ## Correcting past days
 
-**Edit Past Days** on the dashboard covers the last 14 days. A past session uses recorded hourly UV from Apple Weather, or the clear-sky model with the cloud slider when that is unavailable. Overlapping sessions are rejected so sunlight is not counted twice. After a change, [HistoryReplay](Sources/VitaminDTrackerCore/Services/HistoryReplay.swift) reruns the recorded days since the last lab result or onboarding, keeping the dose and background recorded for each day.
+**Edit Past Days** on the dashboard covers the last 14 days. A past session uses recorded hourly UV from Apple Weather, or the clear-sky model with the cloud slider when that is unavailable. Overlapping sessions are rejected so sunlight is not counted twice. A dose edited for one day is that day’s total, of the same type as the plan. After a change, [HistoryReplay](Sources/VitaminDTrackerCore/Services/HistoryReplay.swift) reruns the recorded days since the last lab result or onboarding, keeping the dose and background recorded for each day.
 
 ## Analytics
 
