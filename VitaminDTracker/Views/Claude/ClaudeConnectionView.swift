@@ -28,7 +28,7 @@ struct ClaudeConnectionView: View {
 
     @ViewBuilder private var connectSections: some View {
         Section {
-            Text("Tell Claude something like “I was at the beach from 1 to 1:30 yesterday”, and the session shows up here within seconds, or the next time you open Sunlevel.")
+            Text("Tell Claude something like “I was at the beach from 1 to 1:30 yesterday”, or “I forgot my vitamin D last night”, and Sunlevel updates within seconds, or the next time you open it.")
         }
         Section {
             SignInWithAppleButton(.continue) { request in
@@ -49,7 +49,7 @@ struct ClaudeConnectionView: View {
             .frame(height: 50)
             .listRowInsets(EdgeInsets())
         } footer: {
-            Text("Sessions you tell Claude about pass through an online service run by Sunlevel's developer. It holds the start time, length, skin exposed, cloud cover and any city you name until this phone picks them up, for up to 14 days, along with an ID from Apple. It never gets your name, email, estimate, lab results or supplements.")
+            Text("What you tell Claude to send passes through an online service run by Sunlevel's developer. For time in the sun, that's the start, length, skin exposed, cloud cover and any city you name. For your supplement, it's the day or your regular dose. The service holds it until this phone picks it up, for up to 14 days, along with an ID from Apple. It never gets your name, email, estimate or lab results, and can't see what's already in Sunlevel.")
         }
     }
 
@@ -74,7 +74,7 @@ struct ClaudeConnectionView: View {
         } header: {
             Text("Finish in Claude, once")
         } footer: {
-            Text("After that it works in Claude on your phone too. Start a new chat and say where you were, when, for how long and what you wore. If you don't name a city, Sunlevel uses your saved one.")
+            Text("After that it works in Claude on your phone too. Start a new chat and say where you were, when, for how long and what you wore. If you don't name a city, Sunlevel uses your saved one. You can also say which days you missed your vitamin D, or that your dose changed.")
         }
         Section {
             Button("Disconnect", role: .destructive) { confirmDisconnect = true }

@@ -75,7 +75,7 @@ struct SettingsView: View {
                             Label("Connect to Claude", systemImage: "bubble.left.and.text.bubble.right.fill")
                         }
                     } footer: {
-                        Text("Add sun sessions by telling Claude about them.")
+                        Text("Tell Claude about time in the sun and your supplement, and it's updated here.")
                     }
                 }
 
@@ -141,13 +141,17 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Your health records stay on this device, except sun sessions you send through Claude if you connect it. Sun Session and adding past time outside send location coordinates to Apple Weather for UV readings. Deleting your data also clears local usage counts and dates and returns you to onboarding.")
+                    Text("Your health records stay on this device, except what you send through Claude if you connect it. Sun Session and adding past time outside send location coordinates to Apple Weather for UV readings. Deleting your data also clears local usage counts and dates and returns you to onboarding.")
                         .font(.system(size: 12))
                 }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.large)
             .onAppear { viewModel.loadData() }
+            .onReceive(NotificationCenter.default.publisher(for: .historyDidChange)) { _ in
+                // Claude can change the dose while this screen is open, but not under a form being filled in.
+                if !viewModel.showSupplementSheet { viewModel.loadData() }
+            }
             // Two-step destructive flow: button -> confirmationDialog.
             // Using .confirmationDialog instead of .alert so the action
             // sheet styling matches Apple's HIG for destructive ops.

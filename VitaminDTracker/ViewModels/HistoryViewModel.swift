@@ -14,13 +14,21 @@ final class HistoryViewModel: ObservableObject {
         /// Nil when no supplement plan covered the day.
         let usualPlan: SupplementPlan?
         /// The day's total, when it differed from the plan.
-        let customDoseIU: Double?
+        let customDose: SupplementDayDose?
         let supplementTaken: Bool
+        let changedByClaude: Bool
         let sessions: [SunExposureSession]
         var id: Date { date }
 
         var doseText: String? {
-            usualPlan.map { "\(Int(customDoseIU ?? $0.dailyDoseIU)) IU \($0.vitaminDType.rawValue)" }
+            usualPlan.map {
+                "\(Int(customDose?.doseIU ?? $0.dailyDoseIU)) IU \((customDose?.vitaminDType ?? $0.vitaminDType).rawValue)"
+            }
+        }
+
+        var supplementNote: String? {
+            if changedByClaude { return "Changed by Claude" }
+            return customDose == nil ? nil : "Edited"
         }
     }
 
@@ -31,6 +39,7 @@ final class HistoryViewModel: ObservableObject {
     // One-day dose fields
     @Published var editingDoseDay: Day?
     @Published var newDoseText = ""
+    @Published var newDoseType = VitaminDType.d3
 
     // New session fields
     @Published var showAddSession = false
@@ -87,30 +96,22 @@ final class HistoryViewModel: ObservableObject {
     func loadData() {
         let calendar = Calendar(identifier: .gregorian)
         let today = calendar.startOfDay(for: Date())
-        let plans = persistence.supplementPlans.sorted { $0.effectiveDate < $1.effectiveDate }
+        let dates = (0..<Self.daysShown).compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
+        let plans = editor.usualPlans(on: dates)
         let skipped = persistence.skippedSupplementDays
         let customDoses = persistence.customSupplementDoses
-        // The dose already applied to a day is the one its toggle removes, even if
-        // the plan was changed later that day. A newer lab result replaces older entries.
-        let recorded = Dictionary(
-            persistence.dailyEvents.map { (CivilDay($0.date), $0) },
-            uniquingKeysWith: { _, latest in latest })
+        let fromClaude = persistence.supplementDaysFromClaude
         let sessions = persistence.sunSessions
             .filter(\.isCompleted)
             .sorted { $0.startTime < $1.startTime }
 
-        days = (0..<Self.daysShown).compactMap { offset in
-            guard let date = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            let recordedPlan = recorded[CivilDay(date)].map {
-                SupplementPlan(dailyDoseIU: $0.activeDoseIU, vitaminDType: $0.activeVitaminDType)
-            }
-            let plan = (recordedPlan ?? VitaminDModel.findActivePlan(for: date, plans: plans))
-                .flatMap { $0.dailyDoseIU > 0 ? $0 : nil }
-            return Day(
+        days = dates.map { date in
+            Day(
                 date: date,
-                usualPlan: plan,
-                customDoseIU: customDoses[CivilDay(date)],
+                usualPlan: plans[date],
+                customDose: customDoses[CivilDay(date)],
                 supplementTaken: !skipped.contains(CivilDay(date)),
+                changedByClaude: fromClaude.contains(CivilDay(date)),
                 sessions: sessions.filter { calendar.isDate($0.startTime, inSameDayAs: date) }
             )
         }
@@ -123,7 +124,8 @@ final class HistoryViewModel: ObservableObject {
 
     func beginEditingDose(on day: Day) {
         guard let plan = day.usualPlan else { return }
-        newDoseText = String(Int(day.customDoseIU ?? plan.dailyDoseIU))
+        newDoseText = String(Int(day.customDose?.doseIU ?? plan.dailyDoseIU))
+        newDoseType = day.customDose?.vitaminDType ?? plan.vitaminDType
         editingDoseDay = day
     }
 
@@ -135,14 +137,15 @@ final class HistoryViewModel: ObservableObject {
 
     func saveDose() {
         guard let day = editingDoseDay, let plan = day.usualPlan, let dose = newDose else { return }
-        editor.setSupplementDose(Double(dose) == plan.dailyDoseIU ? nil : Double(dose), on: day.date)
+        let entered = SupplementDayDose(doseIU: Double(dose), vitaminDType: newDoseType)
+        editor.setSupplement(taken: true, dose: entered.differing(from: plan), on: day.date)
         editingDoseDay = nil
         loadData()
     }
 
     func useUsualDose() {
         guard let day = editingDoseDay else { return }
-        editor.setSupplementDose(nil, on: day.date)
+        editor.setSupplement(taken: true, dose: nil, on: day.date)
         editingDoseDay = nil
         loadData()
     }

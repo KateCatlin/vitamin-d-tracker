@@ -126,13 +126,8 @@ class SettingsViewModel: ObservableObject {
 
     func saveNewSupplement() {
         let dose = Double(newDoseText) ?? 0
-        let plan = SupplementPlan(
-            dailyDoseIU: dose,
-            vitaminDType: newVitaminDType,
-            effectiveDate: Date()
-        )
-        persistence.addSupplementPlan(plan)
-        currentSupplement = plan
+        HistoryEditor.shared.changeSupplementPlan(doseIU: dose, type: newVitaminDType, from: Date())
+        currentSupplement = persistence.currentSupplementPlan
 
         AnalyticsService.shared.log(.supplementUpdated)
         showSupplementSheet = false

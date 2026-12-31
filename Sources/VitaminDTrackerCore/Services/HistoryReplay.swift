@@ -14,7 +14,7 @@ public enum HistoryReplay {
         events: [DailyUpdateEvent],
         sunSessions: [SunExposureSession],
         skippedSupplementDays: Set<CivilDay>,
-        customSupplementDoses: [CivilDay: Double] = [:]
+        customSupplementDoses: [CivilDay: SupplementDayDose] = [:]
     ) -> (estimate: VitaminDStateEstimate, events: [DailyUpdateEvent]) {
         guard let start = currentRunStart(estimate: estimate, events: events) else {
             return (estimate, events)
@@ -45,6 +45,20 @@ public enum HistoryReplay {
         var corrected = estimate
         corrected.estimatedLevel = level
         return (corrected, events)
+    }
+
+    /// Records a different regular dose from `day` on, for `replay` to apply.
+    /// Days that don't lead to the current estimate stay as they were.
+    public static func changingPlan(
+        estimate: VitaminDStateEstimate, events: [DailyUpdateEvent], to plan: SupplementPlan, from day: CivilDay
+    ) -> [DailyUpdateEvent] {
+        guard let start = currentRunStart(estimate: estimate, events: events) else { return events }
+        var events = events
+        for index in start..<events.count where CivilDay(events[index].date) >= day {
+            events[index].activeDoseIU = plan.dailyDoseIU
+            events[index].activeVitaminDType = plan.vitaminDType
+        }
+        return events
     }
 
     /// The ledger keeps days from before a newer lab result, so find the unbroken

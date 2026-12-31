@@ -64,28 +64,60 @@ final class HistoryEditor {
     }
 
     func setSupplementTaken(_ taken: Bool, on date: Date) {
+        setSupplement(taken: taken, dose: persistence.customSupplementDoses[CivilDay(date)], on: date)
+    }
+
+    /// Replaces what one day says about the supplement, leaving the regular plan alone.
+    /// - Parameter dose: Nil for the usual dose. Kept while a day is off, for when
+    ///   it's turned back on.
+    func setSupplement(taken: Bool, dose: SupplementDayDose?, on date: Date, byClaude: Bool = false) {
         catchUpIfNeeded()
+        let day = CivilDay(date)
         var skipped = persistence.skippedSupplementDays
-        if taken {
-            skipped.remove(CivilDay(date))
-        } else {
-            skipped.insert(CivilDay(date))
-        }
+        if taken { skipped.remove(day) } else { skipped.insert(day) }
         persistence.skippedSupplementDays = skipped
+        var doses = persistence.customSupplementDoses
+        doses[day] = dose
+        persistence.customSupplementDoses = doses
+        // A day back on its usual dose has nothing left to explain.
+        var fromClaude = persistence.supplementDaysFromClaude
+        if byClaude && (!taken || dose != nil) { fromClaude.insert(day) } else { fromClaude.remove(day) }
+        persistence.supplementDaysFromClaude = fromClaude
         replay()
     }
 
-    /// Records the total taken on one day, leaving the regular plan alone.
-    /// - Parameter doseIU: Nil goes back to the usual dose.
-    func setSupplementDose(_ doseIU: Double?, on date: Date) {
+    /// Changes the regular dose from a day on, including days already counted.
+    func changeSupplementPlan(doseIU: Double, type: VitaminDType, from date: Date) {
+        // Settle the days so far with the old plan first.
         catchUpIfNeeded()
-        let day = CivilDay(date)
-        var doses = persistence.customSupplementDoses
-        doses[day] = doseIU
-        persistence.customSupplementDoses = doses
-        // Entering an amount means it was taken.
-        persistence.skippedSupplementDays.remove(day)
+        let calendar = Calendar(identifier: .gregorian)
+        let firstDay = calendar.startOfDay(for: date)
+        let plan = SupplementPlan(dailyDoseIU: doseIU, vitaminDType: type, effectiveDate: firstDay)
+        // A later plan would otherwise still take over from this one.
+        persistence.supplementPlans = persistence.supplementPlans
+            .filter { calendar.startOfDay(for: $0.effectiveDate) < firstDay } + [plan]
+        if let estimate = persistence.currentEstimate {
+            persistence.dailyEvents = HistoryReplay.changingPlan(
+                estimate: estimate, events: persistence.dailyEvents, to: plan, from: CivilDay(firstDay))
+        }
         replay()
+        NotificationCenter.default.post(name: .historyDidChange, object: nil)
+    }
+
+    /// The regular dose on each day, leaving out days without one.
+    func usualPlans(on dates: [Date]) -> [Date: SupplementPlan] {
+        let plans = persistence.supplementPlans.sorted { $0.effectiveDate < $1.effectiveDate }
+        // The dose already applied to a day is the one its toggle removes, even if
+        // the plan was changed later that day. A newer lab result replaces older entries.
+        let recorded = Dictionary(
+            persistence.dailyEvents.map { (CivilDay($0.date), $0) },
+            uniquingKeysWith: { _, latest in latest })
+        return Dictionary(uniqueKeysWithValues: dates.compactMap { date in
+            let plan = recorded[CivilDay(date)].map {
+                SupplementPlan(dailyDoseIU: $0.activeDoseIU, vitaminDType: $0.activeVitaminDType)
+            } ?? VitaminDModel.findActivePlan(for: date, plans: plans)
+            return plan.flatMap { $0.dailyDoseIU > 0 ? (date, $0) : nil }
+        })
     }
 
     /// Applies any days missed since the app was last open.
