@@ -63,7 +63,7 @@ public enum HistoryReplay {
 
     /// The ledger keeps days from before a newer lab result, so find the unbroken
     /// run of days that ends at the current estimate.
-    private static func currentRunStart(
+    static func currentRunStart(
         estimate: VitaminDStateEstimate, events: [DailyUpdateEvent]
     ) -> Int? {
         guard let last = events.last, matches(last.newLevel, estimate.estimatedLevel) else { return nil }
