@@ -160,13 +160,6 @@ public final class PersistenceManager {
         sunSessions = sessions
     }
 
-    public var mostRecentSunSession: SunExposureSession? {
-        sunSessions
-            .filter { $0.isCompleted }
-            .sorted { $0.startTime > $1.startTime }
-            .first
-    }
-
     // MARK: - Current Estimate
 
     public var currentEstimate: VitaminDStateEstimate? {

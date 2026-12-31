@@ -14,7 +14,7 @@ class DashboardViewModel: ObservableObject {
     @Published var anchorTestDate: Date?
     @Published var baselineLevel: Double = 0
     @Published var currentSupplement: SupplementPlan?
-    @Published var lastSunSession: SunExposureSession?
+    @Published var trend = LevelTrend(estimate: nil, events: [])
     @Published var isLoading = true
 
     private let persistence = PersistenceManager.shared
@@ -28,7 +28,7 @@ class DashboardViewModel: ObservableObject {
         // Each entry reanchors the model, even when an older test is entered later.
         anchorTestDate = currentEstimate?.source == .geographicEstimate ? nil : persistence.testResults.last?.testDate
         currentSupplement = persistence.currentSupplementPlan
-        lastSunSession = persistence.mostRecentSunSession
+        trend = LevelTrend(estimate: currentEstimate, events: persistence.dailyEvents)
 
         // Live baseline: re-evaluate for the current city, today's season,
         // and the user's skin type. This is the level the model would
@@ -72,21 +72,17 @@ class DashboardViewModel: ObservableObject {
         return "\(Int(plan.dailyDoseIU)) IU \(plan.vitaminDType.rawValue)/day"
     }
 
-    var lastSessionSummary: String {
-        guard let session = lastSunSession else { return "No sessions yet" }
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        // A session in another city shows that city and its time.
-        let elsewhere = session.location.timeZoneIdentifier != nil
-        if elsewhere { formatter.timeZone = session.location.timeZone }
-        let place = elsewhere ? " in \(session.location.cityName)" : ""
-        let duration = Int(session.durationMinutes)
-        // Show IU plus the eventual blood-level change. estimatedVitaminDGain is
-        // always 0 for v2 sessions (their input arrives over later days).
-        let iu = UnitConversion.formattedIUGain(session.estimatedEquivalentIU)
-        let gain = UnitConversion.formattedLevelChange(session.estimatedSerumInput)
-        return "\(formatter.string(from: session.startTime))\(place) — \(duration) min, \(iu), \(gain)"
+    /// " in Seattle", or nothing before a city is chosen.
+    var cityPhrase: String {
+        persistence.userProfile.homeLocation.map { " in \($0.cityName)" } ?? ""
+    }
+
+    /// How the level compares, or nil when the two are about the same.
+    var baselineComparison: String? {
+        guard let level = currentEstimate?.displayedLevel, level != baselineLevel.rounded() else { return nil }
+        return level > baselineLevel
+            ? "You're at \(estimatedLevelText) now. Without vitamin D from supplements or sun sessions, you'd slowly drift down toward it."
+            : "You're at \(estimatedLevelText) now, so you'd slowly drift up toward it, even without supplements or sun sessions."
     }
 
     /// Color hint for the level indicator.

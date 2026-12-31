@@ -34,6 +34,7 @@
 		C1A0DE00000000000000B0A2 /* HistoryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE00000000000000F0A2 /* HistoryViewModel.swift */; };
 		C1A0DE00000000000000B0A4 /* ClaudeConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE00000000000000F0A4 /* ClaudeConnection.swift */; };
 		C1A0DE00000000000000B0A5 /* ClaudeConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE00000000000000F0A5 /* ClaudeConnectionView.swift */; };
+		C1A0DE00000000000000B0A6 /* LevelTrendChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE00000000000000F0A6 /* LevelTrendChart.swift */; };
 		C1A0DE00000000000000B0A3 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE00000000000000F0A3 /* HistoryView.swift */; };
 /* End PBXBuildFile section */
 
@@ -66,6 +67,7 @@
 		C1A0DE00000000000000F0A2 /* HistoryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViewModel.swift; sourceTree = "<group>"; };
 		C1A0DE00000000000000F0A4 /* ClaudeConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeConnection.swift; sourceTree = "<group>"; };
 		C1A0DE00000000000000F0A5 /* ClaudeConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeConnectionView.swift; sourceTree = "<group>"; };
+		C1A0DE00000000000000F0A6 /* LevelTrendChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LevelTrendChart.swift; sourceTree = "<group>"; };
 		C1A0DE00000000000000F0A3 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -85,6 +87,7 @@
 			isa = PBXGroup;
 			children = (
 				79CFCEC13B4BE4E19441E990 /* DashboardView.swift */,
+				C1A0DE00000000000000F0A6 /* LevelTrendChart.swift */,
 			);
 			path = Dashboard;
 			sourceTree = "<group>";
@@ -332,6 +335,7 @@
 				C1A0DE00000000000000B0A1 /* HistoryEditor.swift in Sources */,
 				C1A0DE00000000000000B0A2 /* HistoryViewModel.swift in Sources */,
 				C1A0DE00000000000000B0A3 /* HistoryView.swift in Sources */,
+				C1A0DE00000000000000B0A6 /* LevelTrendChart.swift in Sources */,
 				C1A0DE00000000000000B0A4 /* ClaudeConnection.swift in Sources */,
 				C1A0DE00000000000000B0A5 /* ClaudeConnectionView.swift in Sources */,
 				07FF17ADFE79B443903938F7 /* SettingsViewModel.swift in Sources */,

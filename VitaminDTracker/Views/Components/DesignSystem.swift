@@ -12,6 +12,8 @@ extension Color {
     static let sunYellowLight = Color(red: 1.0, green: 0.93, blue: 0.65)
     /// Warm orange for emphasis.
     static let sunOrange = Color(red: 1.0, green: 0.65, blue: 0.25)
+    /// Deeper orange for thin lines, which need more contrast than `sunOrange`.
+    static let trendLine = Color(red: 0.82, green: 0.42, blue: 0.0)
     /// Light sky blue.
     static let skyBlue = Color(red: 0.53, green: 0.81, blue: 0.98)
     /// Very light sky blue for backgrounds.

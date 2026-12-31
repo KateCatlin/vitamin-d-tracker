@@ -5,6 +5,7 @@ import VitaminDTrackerCore
 struct DashboardView: View {
     @StateObject private var viewModel = DashboardViewModel()
     @ObservedObject private var claude = ClaudeConnection.shared
+    @State private var showingBaseline = false
 
     var body: some View {
         NavigationStack {
@@ -16,13 +17,17 @@ struct DashboardView: View {
                     // Main level card
                     VitaminDLevelCard(viewModel: viewModel)
 
-                    // Baseline and supplement info
                     HStack(spacing: 12) {
-                        InfoCard(
-                            title: "Baseline",
-                            value: viewModel.baselineLevelText,
-                            icon: "chart.line.downtrend.xyaxis"
-                        )
+                        Button { showingBaseline = true } label: {
+                            InfoCard(
+                                title: "Baseline",
+                                value: viewModel.baselineLevelText,
+                                icon: "leaf.fill",
+                                explains: true
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Explains what your baseline means")
                         InfoCard(
                             title: "Supplement",
                             value: viewModel.supplementText,
@@ -30,15 +35,6 @@ struct DashboardView: View {
                         )
                     }
                     .padding(.horizontal, 20)
-
-                    // Recent session card
-                    RecentSessionCard(summary: viewModel.lastSessionSummary)
-                        .padding(.horizontal, 20)
-
-                    NavigationLink("Edit Past Days") {
-                        HistoryView()
-                    }
-                    .buttonStyle(OutlineButtonStyle())
                 }
                 .padding(.vertical, 16)
             }
@@ -52,6 +48,11 @@ struct DashboardView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .historyDidChange)) { _ in
                 viewModel.loadData()
+            }
+            .sheet(isPresented: $showingBaseline) {
+                BaselineDetails(viewModel: viewModel)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
             .refreshable {
                 await ClaudeConnection.shared.pickUp()
@@ -68,8 +69,7 @@ struct VitaminDLevelCard: View {
     @State private var showingDetails = false
 
     var body: some View {
-        VStack(spacing: 16) {
-            // Level label
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Estimated Vitamin D")
                     .sectionHeading()
@@ -80,27 +80,54 @@ struct VitaminDLevelCard: View {
                     Image(systemName: "info.circle")
                         .font(.title3)
                         .foregroundStyle(Color.textSecondary)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 44, height: 44, alignment: .trailing)
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel("How your vitamin D level is estimated")
                 .disabled(viewModel.currentEstimate == nil)
             }
 
-            // Big number
-            HStack(alignment: .lastTextBaseline, spacing: 4) {
+            HStack(alignment: .lastTextBaseline, spacing: 6) {
                 Text(viewModel.estimatedLevelText)
-                    .largeNumber()
-                    .foregroundColor(viewModel.levelColor)
+                    .font(.system(size: 64, weight: .bold, design: .rounded))
+                    .foregroundColor(.textPrimary)
                 Text(viewModel.estimatedLevelUnit)
                     .font(.system(size: 18, weight: .medium, design: .rounded))
                     .foregroundColor(.textSecondary)
+                Spacer()
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(viewModel.levelColor)
+                        .frame(width: 10, height: 10)
+                    Text(viewModel.levelInterpretation)
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundColor(.textPrimary)
+                }
             }
+            .accessibilityElement(children: .combine)
 
-            // Interpretation
-            Text(viewModel.levelInterpretation)
-                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                .foregroundColor(viewModel.levelColor)
+            LevelTrendChart(trend: viewModel.trend, startsAtBloodTest: viewModel.anchorTestDate != nil)
+                .padding(.top, 16)
+
+            Divider()
+                .padding(.top, 16)
+            NavigationLink {
+                HistoryView()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "calendar")
+                    Text("Edit Past Days")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.textSecondary)
+                }
+                .font(.system(size: 16, weight: .medium, design: .rounded))
+                .foregroundColor(.trendLine)
+                .padding(.top, 14)
+                .padding(.bottom, 2)
+                .contentShape(Rectangle())
+            }
         }
         .softCard()
         .padding(.horizontal, 20)
@@ -157,12 +184,45 @@ private struct EstimateDetails: View {
     }
 }
 
+/// What the baseline is, in the user's own numbers.
+private struct BaselineDetails: View {
+    @ObservedObject var viewModel: DashboardViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Your baseline is about **\(viewModel.baselineLevelText)**. It's where your level would settle after a few months with no supplement and no sun sessions.")
+                    Text("It comes from food and everyday daylight\(viewModel.cityPhrase) at this time of year, adjusted for your skin type. It changes with the season and if you change your city.")
+                    if let comparison = viewModel.baselineComparison {
+                        Text(comparison)
+                    }
+                    Text("It isn't a goal, and it isn't your current level.")
+                }
+                .font(.body)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+            }
+            .navigationTitle("Your baseline")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Info Card
 
 struct InfoCard: View {
     let title: String
     let value: String
     let icon: String
+    /// Shows an info icon, for a card that opens an explanation.
+    var explains = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -173,6 +233,12 @@ struct InfoCard: View {
                 Text(title)
                     .font(.system(size: 13, weight: .medium, design: .rounded))
                     .foregroundColor(.textSecondary)
+                if explains {
+                    Spacer()
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 15))
+                        .foregroundColor(.textSecondary)
+                }
             }
 
             Text(value)
@@ -180,31 +246,6 @@ struct InfoCard: View {
                 .foregroundColor(.textPrimary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .softCard()
-    }
-}
-
-// MARK: - Recent Session Card
-
-struct RecentSessionCard: View {
-    let summary: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "sun.max.fill")
-                    .foregroundColor(.sunYellow)
-                    .font(.system(size: 14))
-                Text("Recent Sun Session")
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundColor(.textSecondary)
-            }
-
-            Text(summary)
-                .font(.system(size: 14, design: .rounded))
-                .foregroundColor(.textPrimary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .softCard()

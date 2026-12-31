@@ -11,7 +11,7 @@ A native iPhone app that helps you estimate your current vitamin D level over ti
 ## Features
 
 - **Onboarding flow** — City selection → Fitzpatrick skin type → optional lab result → supplement dose & type (D2/D3) → medical disclaimer
-- **Dashboard** — Current estimated vitamin D level with source badge (Lab / Estimated), confidence indicator, baseline level, and supplement summary
+- **Dashboard** — Current estimated vitamin D level, whether it’s trending up or down, and a chart with one point per day for up to 30 days. Also shows your baseline, with an explanation, and your supplement
 - **Sun session tracking** — Live timer with estimated vitamin D production adjusted for skin type, UV risk indicator, and skin-type-aware overexposure alerts
 - **History** — Add time outside after the fact, mark days you did not take your supplement, and change the dose for a single day
 - **Claude** — Optionally add sun sessions and update your supplement by telling Claude. This is a private test for now
