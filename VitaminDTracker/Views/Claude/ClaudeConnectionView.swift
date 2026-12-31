@@ -38,7 +38,10 @@ struct ClaudeConnectionView: View {
                 switch result {
                 case .success(let authorization):
                     let credential = authorization.credential as? ASAuthorizationAppleIDCredential
-                    Task { await connection.connect(identityToken: credential?.identityToken, nonce: nonce) }
+                    Task {
+                        await connection.connect(identityToken: credential?.identityToken,
+                                                 authorizationCode: credential?.authorizationCode, nonce: nonce)
+                    }
                 case .failure(let error):
                     if (error as? ASAuthorizationError)?.code != .canceled {
                         connection.errorMessage = "Apple sign-in didn't finish. Please try again."
@@ -81,7 +84,7 @@ struct ClaudeConnectionView: View {
                 .confirmationDialog("Disconnect Claude?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
                     Button("Disconnect", role: .destructive) { Task { await connection.disconnect() } }
                 } message: {
-                    Text("This deletes your account with the online service, including any sessions still waiting there. Sessions already in Sunlevel stay.")
+                    Text("This deletes your account with the online service and its Sign in with Apple, including any sessions still waiting there. Sessions already in Sunlevel stay.")
                 }
         }
     }

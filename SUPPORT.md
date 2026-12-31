@@ -26,6 +26,14 @@ Pull down on the dashboard to refresh it. To record a lab measurement, go to **S
 
 The model spreads the estimated contribution from sunlight over subsequent days. See **Settings → View Model Assumptions** for details. The app provides estimates only. Ask a healthcare professional about test results, supplements, or sun exposure.
 
+### How do I use Claude with the app?
+
+This is in version 2.0 and later. Open **Settings → Connect to Claude**, sign in with Apple, and follow the steps there. After that, you can tell Claude about time in the sun or a missed supplement and the app updates.
+
+### Claude says it doesn’t have permission
+
+In Claude, open **Customize → Connectors**, choose Sunlevel, then **Disconnect** and **Connect** again. If the app itself says Claude is no longer connected, reconnect in **Settings → Connect to Claude**.
+
 ### How do I delete my records?
 
 Choose **Settings → Privacy → Delete All Data** and confirm **Delete Everything**. This permanently removes your tracking records from the device. The developer cannot recover them. Read the [Privacy Policy](PRIVACY.md) for details about local usage counters and backups.

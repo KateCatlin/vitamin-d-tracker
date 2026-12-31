@@ -58,10 +58,12 @@ struct MainTabView: View {
             guard scenePhase == .active else { return }
             // Keep checking while the app is open, so a session shows up moments
             // after the user tells Claude about it.
+            var checks = 0
             while !Task.isCancelled {
                 // In a task of its own, so leaving the app doesn't cut a save short.
                 await Task { await ClaudeConnection.shared.pickUp() }.value
-                try? await Task.sleep(for: ClaudeConnection.checkInterval)
+                checks += 1
+                try? await Task.sleep(for: ClaudeConnection.checkInterval(after: checks))
             }
         }
     }

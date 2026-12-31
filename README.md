@@ -14,7 +14,7 @@ A native iPhone app that helps you estimate your current vitamin D level over ti
 - **Dashboard** — Current estimated vitamin D level, whether it’s trending up or down, and a chart with one point per day for up to 30 days. Also shows your baseline, with an explanation, and your supplement
 - **Sun session tracking** — Live timer with estimated vitamin D production adjusted for skin type, UV risk indicator, and skin-type-aware overexposure alerts
 - **History** — Add time outside after the fact, mark days you did not take your supplement, and change the dose for a single day
-- **Claude** — Optionally add sun sessions and update your supplement by telling Claude. This is a private test for now
+- **Claude** — Optionally add sun sessions and update your supplement by telling Claude, from version 2.0
 - **Settings** — Update Fitzpatrick skin type, enter new lab results, change supplement dose/type, and view model assumptions
 - **Daily catch-up** — Recalculate missed days when the dashboard loads or refreshes
 - **Beautiful design** — Light, bright, minimal UI with soft cards, rounded corners, and a sunlight-inspired yellow & sky-blue palette
@@ -114,7 +114,7 @@ vitamin-d-tracker/
 
 ### Related repo
 
-[**sunlevel-connect**](https://github.com/KateCatlin/sunlevel-connect) is the online service behind **Connect to Claude**. Claude sends it a sun session or supplement change, and the app collects it through [ClaudeConnection](VitaminDTracker/Services/ClaudeConnection.swift). That repo is private during the test, so the link only works for collaborators. The app works fully without it. The [privacy policy](PRIVACY.md) covers what the service holds.
+[**sunlevel-connect**](https://github.com/KateCatlin/sunlevel-connect) is the online service behind **Connect to Claude**. Claude sends it a sun session or supplement change, and the app collects it through [ClaudeConnection](VitaminDTracker/Services/ClaudeConnection.swift). That repo is private, so the link only works for collaborators. The app works fully without it. The [privacy policy](PRIVACY.md) covers what the service holds.
 
 ## Getting Started
 
