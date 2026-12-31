@@ -2,7 +2,9 @@
 
 Effective December 30, 2026
 
-Kate Catlin develops Vitamin D Tracker. You can use the app without an account. The app calculates vitamin D estimates on your device. Unless you connect Claude, as described below, it does not send your health records to the developer. It does not sell personal information, show ads, or track you across apps or websites.
+This policy covers every version of the app, including versions that aren't out yet. **Version 1.0 has no accounts and no connection to Claude.** The parts about connecting Claude and editing past days apply to version 2.0 and later.
+
+Kate Catlin develops Vitamin D Tracker, shown as Sunlevel on your iPhone. You can use the app without an account. The app calculates vitamin D estimates on your device. Unless you connect Claude, as described below, it does not send your health records to the developer. It does not sell personal information, show ads, or track you across apps or websites.
 
 ## Information on your device
 
@@ -20,17 +22,17 @@ To avoid these requests, avoid opening Sun Session and adding past time outside.
 
 Opening this policy or the project’s issue tracker connects you to GitHub, which handles visits under [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
-## Connecting Claude
+## Connecting Claude (version 2.0 and later)
 
 This feature is optional and off unless you turn it on in **Settings → Connect to Claude**. It lets you tell Claude about time in the sun and your vitamin D supplement, and have the app updated.
 
-- When you connect, you sign in with Apple. An online service run by the developer stores the ID Apple gives it for you. It does not ask for or store your name or email.
+- When you connect, you sign in with Apple. An online service run by the developer stores the ID Apple gives it for you. It also stores a token from Apple, used only to revoke the sign-in when you delete your account. It does not ask for or store your name or email.
 - When Claude sends a session, the service stores its start time, length, skin exposed, and cloud cover. If you tell Claude where you were, it also stores that city’s name, approximate coordinates, and time zone. It deletes the session once your phone confirms receiving it, or after 14 days.
 - When Claude sends a supplement change, the service stores the date, whether you took it, and any dose and type. It deletes the change on the same schedule.
 - The service does not receive your vitamin D estimate, lab results, saved city, skin type, or anything already saved in the app, including your supplement history.
 - Cloudflare hosts the service for the developer. What you tell Claude is also handled under [Anthropic’s privacy policy](https://www.anthropic.com/legal/privacy).
 
-**Disconnect** in the same screen deletes your account with the service, anything still waiting there, and Claude’s access. **Delete All Data** does this too. If your phone is offline, the app tries again the next time you open it.
+**Disconnect** in the same screen deletes your account with the service, anything still waiting there, and Claude’s access. It also asks Apple to revoke the sign-in. If Apple can’t be reached, the service keeps only the token, for up to 30 days, to try again. **Delete All Data** does this too. If your phone is offline, the app tries again the next time you open it.
 
 ## Retention and deletion
 

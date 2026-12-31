@@ -90,27 +90,36 @@ final class ClaudeConnection: ObservableObject {
     }
 
     /// - Parameter nonce: The original value. Apple was given its hash.
-    func connect(identityToken: Data?, nonce: String) async {
+    func connect(identityToken: Data?, authorizationCode: Data?, nonce: String) async {
         guard !isWorking else { return }
-        guard let identityToken = identityToken.flatMap({ String(data: $0, encoding: .utf8) }) else {
+        guard let identityToken = identityToken.flatMap({ String(data: $0, encoding: .utf8) }),
+              let authorizationCode = authorizationCode.flatMap({ String(data: $0, encoding: .utf8) }) else {
             errorMessage = "Apple sign-in didn't finish. Please try again."
             return
         }
         isWorking = true
         defer { isWorking = false }
         errorMessage = nil
-        struct Body: Encodable { let identityToken: String; let nonce: String }
+        struct Body: Encodable {
+            let identityToken: String
+            /// Lets the service revoke Sign in with Apple when the account is deleted.
+            let authorizationCode: String
+            let nonce: String
+        }
         struct Reply: Decodable { let token: String }
         do {
             // An unfinished deletion would otherwise remove the new connection later.
             guard await finishDeletion() else { throw ServiceError.unavailable }
-            let data = try await send("POST", "v1/connection", body: Body(identityToken: identityToken, nonce: nonce))
+            let data = try await send("POST", "v1/connection", body: Body(
+                identityToken: identityToken, authorizationCode: authorizationCode, nonce: nonce))
             keychain.save(try JSONDecoder().decode(Reply.self, from: data).token, forKey: Keys.token)
             isConnected = true
         } catch ServiceError.status(403) {
-            errorMessage = "This feature is still being tested and isn't open to more people yet."
+            errorMessage = "Connect to Claude has no room for more people right now. Please try again another day."
         } catch ServiceError.status(401) {
             errorMessage = "Apple sign-in couldn't be confirmed. Please try again."
+        } catch ServiceError.status(429) {
+            errorMessage = "That was a lot of tries in a row. Wait a minute, then try again."
         } catch {
             errorMessage = "Sunlevel couldn't reach the Claude connection. Check your internet connection and try again."
         }
@@ -168,8 +177,11 @@ final class ClaudeConnection: ObservableObject {
 
     // MARK: - Picking up sessions
 
-    /// How often to look for new sessions while the app is open.
-    static let checkInterval: Duration = .seconds(5)
+    /// How long to wait before looking again while the app is open. Quick at first, when
+    /// someone is likely to be watching for what they just told Claude, then slower.
+    static func checkInterval(after checks: Int) -> Duration {
+        checks < 36 ? .seconds(5) : .seconds(30)
+    }
 
     /// Called when the app becomes active and while it stays open. Quiet when offline: the sessions
     /// stay with the service for the next try.
